@@ -405,8 +405,25 @@ p { margin: 0; }
       },
       {
         resourceType: "Immunization", id: "i-flu", status: "completed", patient: P,
-        vaccineCode: { text: "Influenza, seasonal, injectable" }, occurrenceDateTime: "2026-10-02"
-      }
+        vaccineCode: { coding: [{ system: "http://hl7.org/fhir/sid/cvx", code: "140" }], text: "Influenza, seasonal, injectable" }, occurrenceDateTime: "2026-10-02",
+        location: { display: "Lakeview Family Medicine, Main Campus" }, lotNumber: "FL2026-118", site: { text: "Left arm" }, primarySource: true
+      },
+      { resourceType: "Immunization", id: "i-flu-25", status: "completed", patient: P, primarySource: true,
+        vaccineCode: { coding: [{ system: "http://hl7.org/fhir/sid/cvx", code: "140" }], text: "Influenza, seasonal, injectable" },
+        occurrenceDateTime: "2025-10-11", location: { display: "Lakeview Family Medicine, Main Campus" } },
+      { resourceType: "Immunization", id: "i-covid-2", status: "completed", patient: P, primarySource: false, reportOrigin: { text: "Patient" },
+        vaccineCode: { coding: [{ system: "http://hl7.org/fhir/sid/cvx", code: "309" }], text: "COVID-19, mRNA" },
+        occurrenceDateTime: "2025-09-20", protocolApplied: [{ doseNumberPositiveInt: 2, seriesDosesPositiveInt: 2 }] },
+      { resourceType: "Immunization", id: "i-covid-1", status: "completed", patient: P, primarySource: true,
+        vaccineCode: { coding: [{ system: "http://hl7.org/fhir/sid/cvx", code: "309" }], text: "COVID-19, mRNA" },
+        occurrenceDateTime: "2024-10-05", location: { display: "Main St Pharmacy" }, lotNumber: "CV24-0931",
+        protocolApplied: [{ doseNumberPositiveInt: 1, seriesDosesPositiveInt: 2 }] },
+      { resourceType: "Immunization", id: "i-tdap", status: "completed", patient: P, primarySource: true,
+        vaccineCode: { coding: [{ system: "http://hl7.org/fhir/sid/cvx", code: "115" }], text: "Tdap" },
+        occurrenceDateTime: "2019-06-14", location: { display: "Lakeview Family Medicine, Main Campus" }, site: { text: "Right arm" }, lotNumber: "TD19-5521" },
+      { resourceType: "Immunization", id: "i-hepb", status: "not-done", patient: P,
+        vaccineCode: { coding: [{ system: "http://hl7.org/fhir/sid/cvx", code: "43" }], text: "Hepatitis B, adult" },
+        occurrenceDateTime: "2026-11-20", statusReason: { text: "Immune" }, encounter: { reference: "Encounter/e-physical" } }
     ])
   };
 })();
@@ -467,6 +484,7 @@ p { margin: 0; }
     pill: '<rect x="3" y="9" width="18" height="6" rx="3" transform="rotate(-45 12 12)"/><path d="M9.5 9.5l5 5"/>',
     share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+    vaccine: '<path d="M18 2l4 4M17 7l3-3M19 9l-8 8-4 1 1-4 8-8M8 14l2 2M3 21l4-4"/>',
     note: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
     home: '<path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6h-6v6H4a1 1 0 01-1-1z"/>',
     link: '<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>',
@@ -992,7 +1010,7 @@ p { margin: 0; }
   /* ---------- routing and shared pieces ---------- */
 
   var TABS = [
-    { hash: "#/", label: "Timeline", icon: "list", match: /^#?\/?$|^#\/(visit|lab|add)/ },
+    { hash: "#/", label: "Timeline", icon: "list", match: /^#?\/?$|^#\/(visit|lab|add|vaccines)/ },
     { hash: "#/notes", label: "Notes", icon: "note", match: /^#\/notes/ },
     { hash: "#/meds", label: "Medications", icon: "pill", match: /^#\/meds/ },
     { hash: "#/share", label: "Share", icon: "share", match: /^#\/(share|emergency)/ },
@@ -1022,6 +1040,7 @@ p { margin: 0; }
         case "emergency": view = viewEmergency(); break;
         case "profile": view = viewProfile(); break;
         case "notes": view = viewNotes(); break;
+        case "vaccines": view = viewVaccines(); break;
         default: view = notFound();
       }
     } catch (e) {
@@ -1119,6 +1138,7 @@ p { margin: 0; }
         h("span", { class: "grow" }, h("span", { style: "display:block;font-weight:600" }, "Everyday needs"),
           h("span", { class: "tiny muted" }, flagged.length ? flagged.length + " need" + (flagged.length > 1 ? "s" : "") + " recorded: " + flagged.map(function (n) { return n.name.toLowerCase(); }).join(", ") + " · private" : "Housing, food, rides · private")),
         icon("chev", 18)),
+      vaccineShortcut(),
       (S.warnings.length || S.truncated.length) ? h("a", { class: "banner warn", href: "#/profile", role: "alert" }, icon("alert", 18),
         h("span", null, S.warnings.length ? "Some of your records could not be loaded, so this history may be incomplete. See Profile for details."
           : "You have more records than this app loads at once, so the oldest may be missing. See Profile for details.")) : null,
@@ -1158,6 +1178,124 @@ p { margin: 0; }
         h("span", { class: "title" }, title),
         who ? h("span", { class: "small muted" }, who) : null,
         meta ? h("span", { class: "tiny", style: "color:var(--faint)" }, meta) : null));
+  }
+
+  /* ---------- vaccines ---------- */
+  // From Immunization resources, grouped by vaccine. The patient can add doses the record doesn't have
+  // (for example a pharmacy flu shot); those are saved on this device and labeled "Added by you".
+
+  function myVaccines() { return store(storeKey("vaccines")) || []; }
+  function vaccineDoses() {
+    var fromRecord = S.model.immunizations.filter(function (i) { return i.status !== "entered-in-error"; }).map(function (i) {
+      var enc = S.model.visits[refId(i.encounter)];
+      var who = ((i.performer || []).map(function (p) { return p.actor && p.actor.display; }).filter(Boolean)[0] || "").replace(/\d+/g, "").trim();
+      var where = (i.location && i.location.display) || (enc && enc.where) || "";
+      var proto = (i.protocolApplied || [])[0] || {};
+      var dose = proto.doseNumberPositiveInt || proto.doseNumberString || "";
+      var series = proto.seriesDosesPositiveInt || proto.seriesDosesString || "";
+      return {
+        name: cc(i.vaccineCode).replace(/\s*\(.*?\)\s*$/, "") || "Vaccine",
+        code: (codes(i.vaccineCode)[0] || {}).code || "",
+        date: parseDate(i.occurrenceDateTime || i.occurrenceString || i.recorded),
+        status: i.status, reason: cc(i.statusReason),
+        reported: i.primarySource === false, origin: cc(i.reportOrigin),
+        who: who, where: where, lot: i.lotNumber || "", site: cc(i.site), route: cc(i.route),
+        dose: dose ? "Dose " + dose + (series ? " of " + series : "") : "",
+        encounterId: enc ? enc.id : null, mine: false
+      };
+    });
+    var mine = myVaccines().map(function (v) {
+      return { name: v.name, code: "", date: parseDate(v.date), status: "completed", reason: "", reported: true, origin: "",
+               who: "", where: v.where || "", lot: "", site: "", route: "", dose: "", encounterId: null, mine: true, id: v.id };
+    });
+    return fromRecord.concat(mine);
+  }
+  function vaccineGroups() {
+    var groups = {};
+    vaccineDoses().forEach(function (d) {
+      var key = (d.code || d.name).toLowerCase();
+      var g = groups[key] = groups[key] || { name: d.name, doses: [] };
+      g.doses.push(d);
+    });
+    return Object.keys(groups).map(function (k) {
+      var g = groups[k];
+      g.doses.sort(function (a, b) { return (b.date || 0) - (a.date || 0); });
+      var given = g.doses.filter(function (d) { return d.status === "completed"; });
+      g.latest = given[0] || g.doses[0];
+      g.given = given.length;
+      return g;
+    }).sort(function (a, b) { return (b.given > 0) - (a.given > 0) || (b.latest.date || 0) - (a.latest.date || 0); });
+  }
+  function vaccineShortcut() {
+    var groups = vaccineGroups().filter(function (g) { return g.given > 0; });
+    var last = groups[0];
+    return h("a", { class: "item", href: "#/vaccines", style: "align-items:center" },
+      h("span", { class: "tile ok" }, icon("vaccine", 18)),
+      h("span", { class: "grow" }, h("span", { style: "display:block;font-weight:600" }, "Vaccines"),
+        h("span", { class: "tiny muted" }, groups.length ? groups.length + " vaccine" + (groups.length === 1 ? "" : "s") + " · last " + last.name + ", " + fmt(last.latest.date) : "None found in your record yet")),
+      icon("chev", 18));
+  }
+
+  function viewVaccines() {
+    var box = h("div", { class: "stack" });
+    var formBox = h("div");
+    function draw() {
+      var groups = vaccineGroups();
+      var cards = groups.map(function (g) {
+        return h("div", { class: "card stack", style: "gap:10px" },
+          h("div", { class: "spread", style: "align-items:flex-start" },
+            h("div", { class: "grow" }, h("h2", null, g.name),
+              h("p", { class: "tiny muted" }, g.given + " dose" + (g.given === 1 ? "" : "s") + " given" + (g.latest && g.latest.status === "completed" ? " · last " + fmt(g.latest.date) : ""))),
+            g.doses.some(function (d) { return d.mine; }) ? h("span", { class: "badge" }, "Added by you") : null),
+          h("div", { class: "card list", style: "padding:0 12px;background:#F9FAFB" }, g.doses.map(function (d) {
+            var notGiven = d.status === "not-done";
+            var details = [d.dose, d.where, d.who, d.site ? "Site: " + d.site.toLowerCase() : "", d.lot ? "Lot " + d.lot : ""].filter(Boolean).join(" · ");
+            return h("div", { class: "list-row", style: "align-items:flex-start" },
+              h("div", { class: "grow" },
+                h("div", { style: "font-weight:600" }, fmt(d.date)),
+                details ? h("div", { class: "small muted" }, details) : null,
+                notGiven ? h("div", { class: "small", style: "color:var(--warn-ink)" }, "Not given" + (d.reason ? ": " + d.reason.toLowerCase() : "")) : null,
+                d.mine ? h("div", { class: "tiny muted" }, "Added by you · saved on this device, not shared") :
+                  d.reported ? h("div", { class: "tiny muted" }, "Reported" + (d.origin ? " by " + d.origin.toLowerCase() : "") + ", not given by this clinic") : null),
+              d.encounterId ? h("a", { href: "#/visit/" + encodeURIComponent(d.encounterId), class: "small", style: "font-weight:600;white-space:nowrap" }, "Visit →") : null,
+              d.mine ? h("button", { class: "btn danger", onclick: function () {
+                store(storeKey("vaccines"), myVaccines().filter(function (v) { return v.id !== d.id; })); draw();
+              } }, "Remove") : null);
+          })));
+      });
+      if (!cards.length) cards.push(h("div", { class: "card" }, emptyMessage(["Immunization"], "Vaccine records")));
+      put(box, cards);
+    }
+    function drawForm(open) {
+      if (!open) { put(formBox, h("button", { class: "btn dashed block", onclick: function () { drawForm(true); } }, "Add a vaccine that's missing")); return; }
+      var name = h("input", { id: "vx-name", autocomplete: "off", placeholder: "e.g. Flu shot, COVID-19, Tdap" });
+      var date = h("input", { id: "vx-date", type: "date", max: new Date().toISOString().slice(0, 10) });
+      var where = h("input", { id: "vx-where", autocomplete: "off", placeholder: "Optional, e.g. Main St Pharmacy" });
+      var err = h("p", { class: "field-error", role: "alert", hidden: true });
+      [name, date].forEach(function (x) { x.addEventListener("input", function () { err.hidden = true; }); });
+      put(formBox, h("div", { class: "card stack", style: "gap:12px;border-color:var(--accent)" },
+        h("h2", null, "Add a vaccine"),
+        h("div", { class: "field" }, h("label", { for: "vx-name" }, "Vaccine"), name),
+        h("div", { class: "field" }, h("label", { for: "vx-date" }, "Date given"), date),
+        h("div", { class: "field" }, h("label", { for: "vx-where" }, "Where (optional)"), where),
+        err,
+        h("div", { class: "row", style: "gap:8px" },
+          h("button", { class: "btn grow", onclick: function () { drawForm(false); } }, "Cancel"),
+          h("button", { class: "btn primary grow", onclick: function () {
+            if (!name.value.trim()) { err.textContent = "Enter the vaccine name."; err.hidden = false; name.focus(); return; }
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(date.value)) { err.textContent = "Enter the date it was given."; err.hidden = false; date.focus(); return; }
+            store(storeKey("vaccines"), myVaccines().concat([{ id: Date.now().toString(36), name: name.value.trim(), date: date.value, where: where.value.trim() }]));
+            drawForm(false); draw();
+          } }, "Add"))));
+      name.focus();
+    }
+    draw(); drawForm(false);
+    return [
+      backBar("Vaccines"),
+      h("div", { class: "stack", style: "gap:4px" }, h("h1", null, "Vaccines"),
+        h("p", { class: "small muted" }, "Every vaccine in your record, newest first, with each dose. Vaccines given elsewhere, like a pharmacy, may be missing: you can add them below.")),
+      box, formBox
+    ];
   }
 
   /* ---------- doctor's notes ---------- */
@@ -2048,6 +2186,12 @@ p { margin: 0; }
           hidden ? h("div", { style: "padding:0 0 12px" }, h("button", { class: "btn no-print", style: "color:var(--private)", onclick: function () { showPrivate = !showPrivate; draw(); } },
             showPrivate ? "Hide private records" : "Show private records")) : null),
         (function () {
+          var groups = vaccineGroups().filter(function (g) { return g.given > 0; }).slice(0, 6);
+          return h("div", { class: "card list" }, section("Vaccines (most recent dose)", groups.length
+            ? groups.map(function (g) { return h("div", { class: "spread" }, h("span", null, g.name), h("span", { class: "small muted" }, fmt(g.latest.date))); })
+            : [emptyMessage(["Immunization"], "Vaccine records")]));
+        })(),
+        (function () {
           var info = careInfo(), pcp = info.pcp, ins = info.insurance;
           return h("div", { class: "card list" },
             section("Primary care provider", [pcp ? h("p", { style: "font-weight:600" }, pcp.name + (pcp.clinic ? ", " + pcp.clinic : "")) : h("p", { class: "muted" }, "Not in your record"),
@@ -2258,6 +2402,7 @@ p { margin: 0; }
             h("span", { style: m.value ? "font-weight:700" : "color:var(--muted)" }, m.value || "Not recorded"),
             m.date ? h("span", { class: "tiny muted", style: "display:block" }, "Result date: " + fmt(m.date)) : null));
       })))),
+      vaccineShortcut(),
       h("p", { class: "label" }, "About you"),
       aboutYouCard(),
       h("p", { class: "label" }, "Care team and insurance"),
