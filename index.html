@@ -1,0 +1,2081 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your health history | SMART Patient App</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<style>
+:root {
+  --bg: #F6F7F9; --card: #FFFFFF; --ink: #111827; --muted: #4B5563; --faint: #6B7280;
+  --line: #E5E7EB; --line-strong: #D1D5DB;
+  --accent: #0F766E; --accent-ink: #0B5A54; --accent-tint: #E6F4F1;
+  --private: #6D28D9; --private-ink: #4C1D95; --private-tint: #F1ECFD;
+  --warn: #B45309; --warn-ink: #7C2D12; --warn-tint: #FEF3E2;
+  --lab: #1D4ED8; --danger: #B91C1C; --ok: #15803D;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 1.45; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { color: var(--accent-ink); }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid #93C5FD; outline-offset: 2px; }
+
+.shell { max-width: 480px; margin: 0 auto; min-height: 100vh; }
+main { padding: 20px 20px 96px; display: flex; flex-direction: column; gap: 14px; outline: none; }
+main:focus, main:focus-visible { outline: none; }
+.two-col { display: flex; flex-direction: column; gap: 14px; }
+.loading { color: var(--muted); padding: 40px 0; text-align: center; }
+
+h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
+h2 { margin: 0; font-size: 16px; font-weight: 600; }
+p { margin: 0; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.tiny { font-size: 12px; }
+.label { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.stack { display: flex; flex-direction: column; gap: 14px; }
+.row { display: flex; align-items: center; gap: 12px; }
+.spread { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.grow { flex: 1; min-width: 0; }
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+.card.list { padding: 4px 14px; }
+.card.list > * + * { border-top: 1px solid var(--line); }
+.list-row { padding: 12px 0; display: flex; align-items: center; gap: 12px; }
+
+.topbar { display: flex; align-items: center; justify-content: space-between; margin: -8px -8px 0; }
+.topbar .title { font-weight: 600; }
+.icon-btn { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: none; background: transparent; color: var(--ink); border-radius: 10px; }
+
+.search { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; height: 46px; }
+.search input { border: none; outline: none; background: transparent; flex: 1; min-width: 0; font-size: 15px; }
+
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--line-strong); background: var(--card); color: #374151; font-size: 13px; font-weight: 600; }
+.chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+
+.seg { display: flex; background: #E9EBEF; border-radius: 12px; padding: 4px; }
+.seg button { flex: 1; height: 40px; border: none; border-radius: 9px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 500; }
+.seg button[aria-pressed="true"] { background: #fff; color: var(--ink); font-weight: 600; }
+
+.item { display: flex; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; color: var(--ink); }
+.item:hover { border-color: var(--line-strong); color: var(--ink); }
+.item .date { width: 44px; flex: none; display: flex; flex-direction: column; align-items: center; }
+.item .date b { font-size: 20px; line-height: 1.2; }
+.item .date span { font-size: 12px; color: var(--muted); }
+.item .title { font-size: 16px; font-weight: 600; }
+.kind { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.dot { width: 8px; height: 8px; border-radius: 4px; flex: none; }
+
+.badge { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 10px; background: #F3F4F6; color: #374151; }
+.badge.private { background: var(--private-tint); color: var(--private); }
+.badge.ok { background: var(--accent-tint); color: var(--accent-ink); }
+.badge.warn { background: var(--warn-tint); color: var(--warn-ink); }
+.badge.new { background: var(--accent-tint); color: var(--accent-ink); }
+
+.banner { display: flex; gap: 10px; align-items: flex-start; border-radius: 12px; padding: 12px 14px; font-size: 13px; }
+.banner.private { background: var(--private-tint); color: var(--private-ink); }
+.banner.info { background: var(--accent-tint); color: var(--accent-ink); }
+.banner.warn { background: var(--warn-tint); color: var(--warn-ink); border: 1px solid #F5D9A8; }
+.banner.error { background: #FDECEC; color: #991B1B; }
+
+.btn { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--card); color: var(--ink); font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover { color: #fff; }
+.btn.danger { color: var(--danger); border-color: #F3B4B4; }
+.btn.block { width: 100%; }
+.btn.dashed { border-style: dashed; border-color: #9CA3AF; background: transparent; color: #374151; }
+
+.avatar { width: 44px; height: 44px; border-radius: 22px; background: var(--accent-tint); color: var(--accent); display: flex; align-items: center; justify-content: center; font-weight: 700; flex: none; }
+.note-body { white-space: pre-line; font-size: 14px; line-height: 1.55; color: #1F2937; }
+.note-body.clamped { max-height: 9.5em; overflow: hidden; }
+
+.range { position: relative; height: 8px; border-radius: 4px; background: var(--line); }
+.range .zone { position: absolute; top: 0; height: 8px; border-radius: 4px; background: #BBF7D0; }
+.range .mark { position: absolute; top: -4px; width: 16px; height: 16px; margin-left: -8px; border-radius: 8px; border: 3px solid #fff; background: var(--ok); }
+.range .mark.out { background: var(--warn); }
+.bars { display: flex; align-items: flex-end; gap: 14px; height: 80px; }
+.bars div { display: flex; flex-direction: column; align-items: center; gap: 4px; justify-content: flex-end; height: 80px; font-size: 11px; color: var(--muted); }
+.bars b { font-weight: 600; color: #374151; }
+.bars i { display: block; width: 32px; border-radius: 4px 4px 0 0; background: #CBD5E1; }
+.bars i.now { background: var(--lab); }
+.bars i.now.out { background: var(--warn); }
+
+.switch { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 0; border: none; background: transparent; text-align: left; }
+.switch .track { width: 46px; height: 28px; border-radius: 14px; background: #9CA3AF; flex: none; display: flex; align-items: center; padding: 3px; }
+.switch .track::after { content: ""; width: 22px; height: 22px; border-radius: 11px; background: #fff; transition: transform .15s; }
+.switch[aria-pressed="true"] .track { background: var(--accent); }
+.switch[aria-pressed="true"] .track::after { transform: translateX(18px); }
+.switch.private[aria-pressed="true"] .track { background: var(--private); }
+@media (prefers-reduced-motion: reduce) { .switch .track::after { transition: none; } }
+
+.field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: #374151; }
+.field input, .field textarea, .field select { min-height: 44px; border: 1px solid var(--line-strong); border-radius: 10px; padding: 8px 12px; font-size: 15px; background: #fff; }
+.field-error { font-size: 13px; color: var(--danger); }
+
+.tile { width: 36px; height: 36px; border-radius: 10px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; background: #F3F4F6; color: var(--muted); }
+.tile.warn { background: var(--warn-tint); color: var(--warn-ink); }
+.tile.ok { background: var(--accent-tint); color: var(--accent-ink); }
+
+.option { min-height: 52px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--line-strong); background: #fff; font-size: 16px; text-align: left; }
+.progress { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.progress i { display: block; height: 6px; background: var(--accent); }
+
+.nav { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line); }
+.nav-inner { max-width: 480px; margin: 0 auto; display: flex; justify-content: space-around; padding: 6px 8px 14px; }
+.nav a { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 64px; padding: 6px 0; font-size: 11px; font-weight: 500; color: var(--muted); }
+.nav a[aria-current="page"] { color: var(--accent); font-weight: 600; }
+
+
+/* Computer screens: sidebar navigation and a wider content column. Phones keep the layout above. */
+@media (min-width: 900px) {
+  body { font-size: 16px; }
+  .shell { max-width: 1200px; display: grid; grid-template-columns: 240px minmax(0, 1fr); grid-template-areas: "nav main"; gap: 0 48px; padding: 0 32px; }
+  main { grid-area: main; padding: 40px 0 64px; max-width: 860px; width: 100%; gap: 18px; }
+  h1 { font-size: 32px; }
+  .nav { grid-area: nav; position: sticky; top: 0; align-self: start; height: 100vh; border-top: none; border-right: 1px solid var(--line); background: transparent; }
+  .nav[hidden] { display: none; }
+  .nav-inner { max-width: none; margin: 0; flex-direction: column; justify-content: flex-start; gap: 4px; padding: 40px 20px 24px 0; }
+  .nav-inner::before { content: "My Health History"; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); padding: 0 12px 20px; }
+  .nav a { flex-direction: row; justify-content: flex-start; gap: 12px; min-width: 0; padding: 10px 12px; border-radius: 10px; font-size: 15px; }
+  .nav a:hover { background: #EEF0F3; color: var(--ink); }
+  .nav a[aria-current="page"] { background: var(--accent-tint); color: var(--accent-ink); }
+  .item { padding: 16px 18px; }
+  .item .title { font-size: 17px; }
+  .card { padding: 18px 20px; }
+  .card.list { padding: 4px 20px; }
+  .topbar { margin: 0 0 -4px -8px; }
+  .chip { height: 38px; }
+  .two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+  /* Signed out: no sidebar, so center a narrower column. */
+  .shell:has(> .nav[hidden]) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "main"; }
+  .shell:has(> .nav[hidden]) main { max-width: 560px; margin: 0 auto; padding-top: 12vh; }
+}
+
+@media print {
+  .nav, .no-print { display: none !important; }
+  body { background: #fff; }
+  main { padding: 0; }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <main id="app" tabindex="-1">
+    <p class="loading" role="status">Loading…</p>
+  </main>
+  <nav id="nav" class="nav" aria-label="Main" hidden></nav>
+</div>
+<script>
+// Sample records for index.html?demo=1, so the app can be tried without signing in.
+/* Sample FHIR R4 records for index.html?demo=1. All people and records are fictional.
+   Shaped like what the SMART sandbox returns, so the app runs the same code on both. */
+(function () {
+  function b64(text) {
+    var bytes = new TextEncoder().encode(text), bin = "";
+    bytes.forEach(function (b) { bin += String.fromCharCode(b); });
+    return btoa(bin);
+  }
+  var P = { reference: "Patient/demo-maya" };
+  var raman = { reference: "Practitioner/raman", display: "Dr. Priya Raman" };
+  var ortiz = { reference: "Practitioner/ortiz", display: "Dr. Samuel Ortiz" };
+  var ellis = { reference: "Practitioner/ellis", display: "Jordan Ellis, LCSW" };
+  var park = { reference: "Practitioner/park", display: "Dr. Lena Park" };
+  function enc(id, start, minutes, cls, typeText, who, org, reason) {
+    var end = new Date(new Date(start).getTime() + minutes * 60000).toISOString();
+    return {
+      resourceType: "Encounter", id: id, status: "finished",
+      class: { system: "http://terminology.hl7.org/CodeSystem/v3-ActCode", code: cls },
+      type: [{ text: typeText }], subject: P,
+      participant: [{ individual: who }],
+      period: { start: start, end: end },
+      serviceProvider: { display: org },
+      reasonCode: reason ? [{ text: reason }] : undefined
+    };
+  }
+  function lab(id, encId, date, loinc, name, value, unit, low, high, interp) {
+    var range = {};
+    if (low != null) range.low = { value: low, unit: unit };
+    if (high != null) range.high = { value: high, unit: unit };
+    return {
+      resourceType: "Observation", id: id, status: "final",
+      category: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/observation-category", code: "laboratory" }] }],
+      code: { coding: [{ system: "http://loinc.org", code: loinc, display: name }], text: name },
+      subject: P, encounter: encId ? { reference: "Encounter/" + encId } : undefined,
+      effectiveDateTime: date, valueQuantity: { value: value, unit: unit },
+      referenceRange: [range],
+      interpretation: interp ? [{ coding: [{ code: interp }] }] : undefined
+    };
+  }
+  function cond(id, encId, text, code, system, onset, active) {
+    return {
+      resourceType: "Condition", id: id, subject: P,
+      clinicalStatus: { coding: [{ code: active ? "active" : "resolved" }] },
+      code: { coding: [{ system: system, code: code, display: text }], text: text },
+      encounter: encId ? { reference: "Encounter/" + encId } : undefined,
+      onsetDateTime: onset
+    };
+  }
+  function rx(id, encId, text, rxnorm, status, authored, who, dose) {
+    return {
+      resourceType: "MedicationRequest", id: id, status: status, intent: "order", subject: P,
+      medicationCodeableConcept: { coding: [{ system: "http://www.nlm.nih.gov/research/umls/rxnorm", code: rxnorm, display: text }], text: text },
+      encounter: encId ? { reference: "Encounter/" + encId } : undefined,
+      authoredOn: authored, requester: who, dosageInstruction: [{ text: dose }]
+    };
+  }
+  function survey(id, date, loinc, q, a) {
+    return {
+      resourceType: "Observation", id: id, status: "final",
+      category: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/observation-category", code: "survey" }] }],
+      code: { coding: [{ system: "http://loinc.org", code: loinc }], text: q },
+      subject: P, encounter: { reference: "Encounter/e-physical" },
+      effectiveDateTime: date, valueCodeableConcept: { text: a }
+    };
+  }
+
+  var cardioNote = "Assessment: 34-year-old woman with intermittent palpitations for 3 months. 12-lead ECG shows normal sinus rhythm with no ST changes. TSH normal on 11/20.\n\nPlan: 48-hour Holter monitor. Start metoprolol succinate 25 mg by mouth daily. Limit caffeine. Return in 6 weeks; go to the emergency department for fainting or chest pain.";
+  var physicalNote = "Annual physical. Feels well apart from palpitations over the past few months. Exam normal. Lipid panel and A1C drawn today. LDL above goal: start atorvastatin 10 mg nightly and recheck in 12 weeks. Referred to cardiology for palpitations. Social needs screening: reports missing appointments because of no reliable ride.";
+
+  // Each clinic gets a Location with an address, and each visit points to its clinic's Location.
+  var LOCATIONS = {
+    "Northside Heart Clinic": ["loc-northside", "Northside Heart Clinic, Suite 300", "2200 N Harbor Blvd", "Springfield", "IL", "62702"],
+    "Mindful Path Counseling": ["loc-mindful", "Mindful Path Counseling (telehealth)", "88 Elm St", "Springfield", "IL", "62704"],
+    "Lakeview Family Medicine": ["loc-lakeview", "Lakeview Family Medicine, Main Campus", "410 Lakeview Ave", "Springfield", "IL", "62704"],
+    "CityCare Urgent Care": ["loc-citycare", "CityCare Urgent Care, Downtown", "15 W Monroe St", "Springfield", "IL", "62701"],
+    "Lakeview Behavioral Health": ["loc-lbh", "Lakeview Behavioral Health", "412 Lakeview Ave", "Springfield", "IL", "62704"]
+  };
+  function withLocations(resources) {
+    resources.forEach(function (r) {
+      if (r.resourceType !== "Encounter") return;
+      var l = LOCATIONS[r.serviceProvider.display];
+      if (l) r.location = [{ location: { reference: "Location/" + l[0], display: l[1] } }];
+    });
+    Object.keys(LOCATIONS).forEach(function (k) {
+      var l = LOCATIONS[k];
+      resources.push({ resourceType: "Location", id: l[0], name: l[1], address: { line: [l[2]], city: l[3], state: l[4], postalCode: l[5] } });
+    });
+    resources.push({ resourceType: "Organization", id: "org-lakeview", name: "Lakeview Family Medicine",
+      telecom: [{ system: "phone", value: "(555) 010-0190" }], address: [{ line: ["410 Lakeview Ave"], city: "Springfield", state: "IL", postalCode: "62704" }] });
+    resources.push({ resourceType: "Coverage", id: "cov-1", status: "active", beneficiary: P,
+      type: { text: "PPO" }, subscriberId: "BHP-4402-1187", period: { start: "2025-01-01" },
+      payor: [{ display: "Blue Horizon Health Plan" }],
+      class: [{ type: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/coverage-class", code: "plan" }] }, value: "PPO-500", name: "Blue Horizon PPO 500" }] });
+    return resources;
+  }
+
+  window.DEMO_DATA = {
+    serverLabel: "Sample data (demo mode)",
+    patient: {
+      resourceType: "Patient", id: "demo-maya",
+      name: [{ use: "official", given: ["Maya"], family: "Chen" }],
+      gender: "female", birthDate: "1992-03-14",
+      generalPractitioner: [{ reference: "Practitioner/ortiz", display: "Dr. Samuel Ortiz" }, { reference: "Organization/org-lakeview", display: "Lakeview Family Medicine" }],
+      contact: [{ relationship: [{ text: "Spouse" }], name: { text: "David Chen" }, telecom: [{ system: "phone", value: "(555) 010-0142" }] }]
+    },
+    resources: withLocations([
+      enc("e-cardio", "2026-12-12T10:30:00-06:00", 40, "AMB", "Cardiology follow-up", raman, "Northside Heart Clinic", "Palpitations"),
+      enc("e-therapy8", "2026-12-03T16:00:00-06:00", 50, "AMB", "Psychotherapy session", ellis, "Mindful Path Counseling", "Generalized anxiety disorder"),
+      enc("e-physical", "2026-11-20T09:00:00-06:00", 45, "AMB", "General examination of patient (procedure)", ortiz, "Lakeview Family Medicine", "Annual physical"),
+      enc("e-therapy7", "2026-11-05T16:00:00-06:00", 50, "AMB", "Psychotherapy session", ellis, "Mindful Path Counseling", "Generalized anxiety disorder"),
+      enc("e-urgent", "2026-10-28T19:10:00-05:00", 70, "AMB", "Urgent care visit", { display: "Dr. Amir Haddad" }, "CityCare Urgent Care", "Ankle sprain"),
+      enc("e-psych", "2026-08-04T11:00:00-05:00", 30, "AMB", "Psychiatry evaluation", park, "Lakeview Behavioral Health", "Anxiety"),
+      enc("e-physical-2025", "2025-11-14T09:00:00-06:00", 45, "AMB", "General examination of patient (procedure)", ortiz, "Lakeview Family Medicine", "Annual physical"),
+
+      cond("c-palp", "e-cardio", "Palpitations", "R00.2", "http://hl7.org/fhir/sid/icd-10-cm", "2026-09-01", true),
+      cond("c-hld", "e-physical", "Hyperlipidemia", "55822004", "http://snomed.info/sct", "2026-11-20", true),
+      cond("c-gad", "e-psych", "Generalized anxiety disorder", "21897009", "http://snomed.info/sct", "2026-08-04", true),
+      cond("c-sprain", "e-urgent", "Sprain of ankle", "44465007", "http://snomed.info/sct", "2026-10-28", false),
+      cond("c-ride", "e-physical", "Transportation insecurity", "Z59.82", "http://hl7.org/fhir/sid/icd-10-cm", "2026-11-20", true),
+
+      rx("m-meto", "e-cardio", "Metoprolol succinate 25 MG Extended Release Oral Tablet", "866427", "active", "2026-12-12", raman, "25 mg once daily"),
+      rx("m-ator", "e-physical", "Atorvastatin 10 MG Oral Tablet", "617312", "active", "2026-11-20", ortiz, "10 mg once daily at night"),
+      rx("m-sert", "e-psych", "Sertraline 50 MG Oral Tablet", "312940", "active", "2026-08-04", park, "50 mg once daily"),
+      rx("m-ibu", "e-urgent", "Ibuprofen 600 MG Oral Tablet", "197806", "completed", "2026-10-28", { display: "Dr. Amir Haddad" }, "600 mg up to 3 times a day with food, for 10 days"),
+      { resourceType: "MedicationDispense", id: "d-meto", status: "completed", subject: P, authorizingPrescription: [{ reference: "MedicationRequest/m-meto" }], whenHandedOver: "2026-12-13" },
+      { resourceType: "MedicationDispense", id: "d-ator", status: "completed", subject: P, authorizingPrescription: [{ reference: "MedicationRequest/m-ator" }], whenHandedOver: "2026-11-22" },
+      { resourceType: "MedicationStatement", id: "s-cet", status: "active", subject: P, medicationCodeableConcept: { text: "Cetirizine 10 mg as needed" }, dateAsserted: "2026-09-10" },
+
+      {
+        resourceType: "Observation", id: "v-bp", status: "final", subject: P, encounter: { reference: "Encounter/e-cardio" },
+        category: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/observation-category", code: "vital-signs" }] }],
+        code: { coding: [{ system: "http://loinc.org", code: "85354-9", display: "Blood pressure panel" }], text: "Blood pressure" },
+        effectiveDateTime: "2026-12-12T10:35:00-06:00",
+        component: [
+          { code: { coding: [{ system: "http://loinc.org", code: "8480-6" }], text: "Systolic" }, valueQuantity: { value: 118, unit: "mm[Hg]" } },
+          { code: { coding: [{ system: "http://loinc.org", code: "8462-4" }], text: "Diastolic" }, valueQuantity: { value: 76, unit: "mm[Hg]" } }
+        ]
+      },
+      {
+        resourceType: "Observation", id: "v-height", status: "final", subject: P, encounter: { reference: "Encounter/e-physical" },
+        category: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/observation-category", code: "vital-signs" }] }],
+        code: { coding: [{ system: "http://loinc.org", code: "8302-2", display: "Body height" }], text: "Height" },
+        effectiveDateTime: "2026-11-20T09:05:00-06:00", valueQuantity: { value: 165.1, unit: "cm" }
+      },
+      lab("o-ldl", "e-physical", "2026-11-20T09:20:00-06:00", "18262-6", "LDL cholesterol", 128, "mg/dL", null, 100, "H"),
+      lab("o-tc", "e-physical", "2026-11-20T09:20:00-06:00", "2093-3", "Total cholesterol", 192, "mg/dL", null, 200),
+      lab("o-hdl", "e-physical", "2026-11-20T09:20:00-06:00", "2085-9", "HDL cholesterol", 58, "mg/dL", 40, null),
+      lab("o-tg", "e-physical", "2026-11-20T09:20:00-06:00", "2571-8", "Triglycerides", 110, "mg/dL", null, 150),
+      lab("o-a1c", "e-physical", "2026-11-20T09:20:00-06:00", "4548-4", "Hemoglobin A1c", 5.4, "%", 4, 5.6),
+      lab("o-ldl-25", "e-physical-2025", "2025-11-14T09:20:00-06:00", "18262-6", "LDL cholesterol", 134, "mg/dL", null, 100, "H"),
+      lab("o-tc-25", "e-physical-2025", "2025-11-14T09:20:00-06:00", "2093-3", "Total cholesterol", 199, "mg/dL", null, 200),
+      lab("o-ldl-24", null, "2024-11-08T09:20:00-06:00", "18262-6", "LDL cholesterol", 121, "mg/dL", null, 100, "H"),
+      {
+        resourceType: "DiagnosticReport", id: "r-lipid", status: "final", subject: P,
+        category: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/v2-0074", code: "LAB" }] }],
+        code: { text: "Lipid panel and A1C" }, encounter: { reference: "Encounter/e-physical" },
+        effectiveDateTime: "2026-11-20T09:20:00-06:00", issued: "2026-11-21T08:00:00-06:00",
+        performer: [{ display: "Lakeview Family Medicine lab" }],
+        result: ["o-ldl", "o-tc", "o-hdl", "o-tg", "o-a1c"].map(function (id) { return { reference: "Observation/" + id }; })
+      },
+
+      survey("q-housing", "2026-11-20", "71802-3", "Housing situation", "I have housing"),
+      survey("q-food", "2026-11-20", "88122-7", "Within the past 12 months, we worried whether our food would run out before we got money to buy more", "Never true"),
+      survey("q-ride", "2026-11-20", "93030-5", "Has lack of transportation kept you from medical appointments, meetings, work, or from getting things needed for daily living?", "Yes, it has kept me from medical appointments or getting medications"),
+
+      {
+        resourceType: "DocumentReference", id: "n-cardio", status: "current", subject: P,
+        type: { text: "Progress note" }, date: "2026-12-12T11:15:00-06:00", author: [raman],
+        context: { encounter: [{ reference: "Encounter/e-cardio" }] },
+        content: [{ attachment: { contentType: "text/plain", data: b64(cardioNote) } }]
+      },
+      {
+        resourceType: "DocumentReference", id: "n-physical", status: "current", subject: P,
+        type: { text: "History and physical note" }, date: "2026-11-20T10:00:00-06:00", author: [ortiz],
+        context: { encounter: [{ reference: "Encounter/e-physical" }] },
+        content: [{ attachment: { contentType: "text/plain", data: b64(physicalNote) } }]
+      },
+      {
+        resourceType: "Procedure", id: "p-xray", status: "completed", subject: P,
+        code: { text: "Plain X-ray of ankle" }, encounter: { reference: "Encounter/e-urgent" }, performedDateTime: "2026-10-28T19:40:00-05:00"
+      },
+      {
+        resourceType: "Procedure", id: "p-ecg", status: "completed", subject: P,
+        code: { text: "Electrocardiogram (12-lead)" }, encounter: { reference: "Encounter/e-cardio" }, performedDateTime: "2026-12-12T10:45:00-06:00"
+      },
+      {
+        resourceType: "AllergyIntolerance", id: "a-pcn", subject: P, patient: P,
+        code: { text: "Penicillin" }, reaction: [{ manifestation: [{ text: "Hives" }] }],
+        clinicalStatus: { coding: [{ code: "active" }] }
+      },
+      {
+        resourceType: "Immunization", id: "i-flu", status: "completed", patient: P,
+        vaccineCode: { text: "Influenza, seasonal, injectable" }, occurrenceDateTime: "2026-10-02"
+      }
+    ])
+  };
+})();
+</script>
+<script>
+/* Health encounter history: a SMART on FHIR patient app.
+   launch.html signs in and redirects here. This file finishes sign-in,
+   loads the patient's records, and draws every screen. index.html?demo=1 uses
+   demo-data.js instead of a FHIR server. All record text is inserted with
+   textContent, never as HTML. */
+(function () {
+  "use strict";
+
+  var app = document.getElementById("app");
+  var nav = document.getElementById("nav");
+  var S = {
+    client: null, demo: false, serverLabel: "", patient: null,
+    res: [], warnings: [], failed: {}, truncated: [], model: null,
+    ui: { filter: "all", q: "", shown: 40, medTab: "current", labOnlyOut: false, openLab: null,
+          share: { visits: true, meds: true, labs: true, notes: true, private: false, needs: false } }
+  };
+
+  /* ---------- small helpers ---------- */
+
+  function h(tag, props) {
+    var el = document.createElement(tag);
+    if (props) Object.keys(props).forEach(function (k) {
+      var v = props[k];
+      if (v == null || v === false) return;
+      if (k === "class") el.className = v;
+      else if (k === "text") el.textContent = v;
+      else if (k.slice(0, 2) === "on") el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? "" : String(v));
+    });
+    add(el, Array.prototype.slice.call(arguments, 2));
+    return el;
+  }
+  // Replaces an element's content; empty slots (null, false, "") are skipped.
+  function put(el) {
+    el.textContent = "";
+    return add(el, Array.prototype.slice.call(arguments, 1));
+  }
+  function add(el, kids) {
+    kids.forEach(function (c) {
+      if (Array.isArray(c)) return add(el, c);
+      if (c == null || c === false || c === "") return;
+      el.appendChild(c instanceof Node ? c : document.createTextNode(String(c)));
+    });
+    return el;
+  }
+
+  var ICONS = {
+    back: '<path d="M15 6l-6 6 6 6"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>',
+    chev: '<path d="M9 6l6 6-6 6"/>',
+    list: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+    pill: '<rect x="3" y="9" width="18" height="6" rx="3" transform="rotate(-45 12 12)"/><path d="M9.5 9.5l5 5"/>',
+    share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+    home: '<path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6h-6v6H4a1 1 0 01-1-1z"/>',
+    link: '<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>',
+    alert: '<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.01"/>',
+    heart: '<path d="M12 21s-7-4.5-9.5-9A5.5 5.5 0 0112 6.5 5.5 5.5 0 0121.5 12C19 16.5 12 21 12 21z"/>',
+    refresh: '<path d="M21 12a9 9 0 11-3-6.7L21 8M21 3v5h-5"/>'
+  };
+  function icon(name, size) {
+    var s = size || 20;
+    var span = document.createElement("span");
+    span.setAttribute("aria-hidden", "true");
+    span.style.display = "inline-flex";
+    // Fixed markup from ICONS only; no record data goes through innerHTML.
+    span.innerHTML = '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICONS[name] + "</svg>";
+    return span;
+  }
+
+  function cc(c) {
+    if (!c) return "";
+    if (Array.isArray(c)) c = c[0];
+    if (!c) return "";
+    if (c.text) return c.text;
+    var codings = c.coding || [];
+    for (var i = 0; i < codings.length; i++) if (codings[i].display) return codings[i].display;
+    return codings[0] ? codings[0].code || "" : "";
+  }
+  function codes(c) {
+    var out = [];
+    (Array.isArray(c) ? c : [c]).forEach(function (x) { ((x && x.coding) || []).forEach(function (k) { out.push(k); }); });
+    return out;
+  }
+  function refId(r) {
+    if (!r || !r.reference) return null;
+    var parts = String(r.reference).split(/[\/:]/);
+    return parts[parts.length - 1] || null;
+  }
+  function parseDate(s) {
+    if (!s) return null;
+    var m = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/.exec(s);
+    if (m) return new Date(+m[1], m[2] ? +m[2] - 1 : 0, m[3] ? +m[3] : 1);
+    var d = new Date(s);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  function fmt(d, opts) { return d ? d.toLocaleDateString("en-US", opts || { month: "short", day: "numeric", year: "numeric" }) : "Date unknown"; }
+  function fmtLong(d) { return fmt(d, { weekday: "long", month: "long", day: "numeric", year: "numeric" }); }
+  function fmtTime(d) { return d ? d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : ""; }
+  function num(v) {
+    if (typeof v !== "number") return String(v);
+    return Number.isInteger(v) ? String(v) : String(Math.round(v * 100) / 100);
+  }
+  function personName(p) {
+    var names = (p && p.name) || [];
+    var n = names.filter(function (x) { return x.use === "official"; })[0] || names[0];
+    if (!n) return "Unknown patient";
+    if (n.text) return n.text;
+    return ((n.given || []).join(" ") + " " + (n.family || "")).trim().replace(/\d+/g, "").trim() || "Unknown patient";
+  }
+  function firstName(p) {
+    var names = (p && p.name) || [];
+    var n = names.filter(function (x) { return x.use === "official"; })[0] || names[0];
+    return n && n.given && n.given[0] ? n.given[0].replace(/\d+/g, "") : "";
+  }
+  function humanName(r) {
+    var n = ((r && r.name) || []).filter(function (x) { return x.use === "official"; })[0] || ((r && r.name) || [])[0];
+    if (!n) return "";
+    if (n.text) return n.text;
+    return [(n.prefix || []).join(" "), (n.given || []).join(" "), n.family || "", (n.suffix || []).join(" ")]
+      .join(" ").replace(/\d+/g, "").replace(/\s+/g, " ").trim();
+  }
+  function formatAddress(a) {
+    if (!a) return "";
+    if (a.text) return a.text;
+    var cityLine = [a.city, [a.state, a.postalCode].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+    return [(a.line || []).join(", "), cityLine].filter(Boolean).join(", ");
+  }
+  function initials(s) {
+    return String(s || "?").replace(/^(dr\.?|mr\.?|ms\.?|mrs\.?)\s+/i, "").split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w[0].toUpperCase(); }).join("");
+  }
+  function decodeB64(data) {
+    try {
+      var bin = atob(data), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder("utf-8").decode(bytes);
+    } catch (e) { return ""; }
+  }
+  function htmlToText(html) {
+    // DOMParser builds an inert document: scripts in it never run.
+    var doc = new DOMParser().parseFromString(html, "text/html");
+    return (doc.body && doc.body.textContent || "").replace(/\n{3,}/g, "\n\n").trim();
+  }
+  function store(key, val) {
+    try {
+      if (val === undefined) return JSON.parse(localStorage.getItem("hx:" + key) || "null");
+      localStorage.setItem("hx:" + key, JSON.stringify(val));
+    } catch (e) { return null; }
+  }
+  function storeKey(k) { return (S.patient ? S.patient.id : "anon") + ":" + k; }
+
+  // Missing data is never shown as "none". A failed search says it could not be loaded;
+  // an empty one says nothing was found in what this app could read.
+  function anyFailed(types) {
+    return Object.keys(S.failed).some(function (k) { return types.some(function (t) { return k.indexOf(t) === 0; }); });
+  }
+  function emptyMessage(types, what) {
+    return anyFailed(types)
+      ? h("p", { class: "field-error" }, what + " could not be loaded from your record. This does not mean there are none.")
+      : h("p", { class: "muted" }, "None found in the records this app could read. That does not mean there are none.");
+  }
+
+  /* ---------- classification ---------- */
+
+  var SENSITIVE = /anxiety|depress|psych|bipolar|schizo|mental|substance|alcohol|opioid|drug (abuse|dependence|use)|suicid|self-harm|\bhiv\b|pregnan|abortion|contracept|sexually transmitted|chlamydia|gonorr|syphilis|eating disorder/i;
+  var NEEDS = [
+    { id: "housing", name: "Housing", re: /housing|homeless|eviction|unsheltered|\bz59\.0|\bz59\.1|\bz59\.81/i },
+    { id: "food", name: "Food", re: /food|hunger|meal|\bz59\.4/i },
+    { id: "rides", name: "Getting to care", re: /transport|\bride\b|\bz59\.82/i },
+    { id: "utilities", name: "Utilities", re: /utilit|electric|heating|\bgas\b|water shut|\bz59\.86|\bz58\.81/i },
+    { id: "money", name: "Money and work", re: /unemploy|financial|income|poverty|debt|\bz56|\bz59\.5|\bz59\.6|\bz59\.87/i },
+    { id: "social", name: "Connection and safety", re: /social (contact|isolation)|lonel|isolat|violence|abuse|unsafe|stress|\bz60|\bz63|\bz65/i }
+  ];
+  var NEEDS_POSITIVE = /^(yes|often|sometimes|i do not have|i don.t have|worried|unsafe)/i;
+  function sdohCondition(c) {
+    var text = cc(c.code);
+    var codeStr = codes(c.code).map(function (k) { return k.code || ""; }).join(" ");
+    var isZ = /\bZ(5[5-9]|6[0-5])/i.test(codeStr);
+    var isFinding = /\(finding\)/i.test(text) && NEEDS.some(function (n) { return n.re.test(text); });
+    if (!isZ && !isFinding) return null;
+    var hay = text + " " + codeStr;
+    var dom = NEEDS.filter(function (n) { return n.re.test(hay); })[0];
+    return dom ? dom.id : (isZ ? "social" : null);
+  }
+  function isActive(c) {
+    var s = codes(c.clinicalStatus).map(function (k) { return k.code; })[0];
+    return s ? /active|recurrence|relapse/.test(s) : !c.abatementDateTime;
+  }
+  function encounterCategory(e) {
+    var cls = (e.class && (e.class.code || e.class.display) || "").toUpperCase();
+    var text = [cc(e.type), cc(e.serviceType), cc(e.reasonCode)].join(" ").toLowerCase();
+    if (/psychotherap|therapy session|counsel|behavioral health|psychiatr|mental/.test(text)) return "therapy";
+    if (cls === "EMER" || /emergency/.test(text)) return "emergency";
+    if (cls === "IMP" || cls === "ACUTE" || cls === "NONAC" || /inpatient|admission|hospital/.test(text)) return "hospital";
+    if (/urgent/.test(text)) return "urgent";
+    return "visit";
+  }
+  var CAT = {
+    visit: { label: "Visit", color: "#0F766E", group: "visit" },
+    therapy: { label: "Therapy or mental health", color: "#6D28D9", group: "therapy" },
+    emergency: { label: "Emergency", color: "#B45309", group: "urgent" },
+    hospital: { label: "Hospital stay", color: "#B45309", group: "urgent" },
+    urgent: { label: "Urgent care", color: "#B45309", group: "urgent" },
+    lab: { label: "Lab results", color: "#1D4ED8", group: "lab" }
+  };
+
+  /* ---------- building the model ---------- */
+
+  function buildModel(patient, resources) {
+    var by = {};
+    resources.forEach(function (r) {
+      if (!r || !r.resourceType) return;
+      (by[r.resourceType] = by[r.resourceType] || []).push(r);
+    });
+    function list(t) { return by[t] || []; }
+    var idx = {};
+    resources.forEach(function (r) { if (r && r.id) idx[r.resourceType + "/" + r.id] = r; });
+    function get(type, ref) { var id = refId(ref); return id ? idx[type + "/" + id] : null; }
+
+    function practitionerName(ref) {
+      var r = get("Practitioner", ref);
+      return r ? humanName(r) : (ref && ref.display ? ref.display.replace(/\d+/g, "").trim() : "");
+    }
+    function orgName(ref) {
+      var r = get("Organization", ref);
+      return r ? r.name || "" : (ref && ref.display) || "";
+    }
+
+    var encounters = {};
+    list("Encounter").forEach(function (e) {
+      var start = parseDate(e.period && e.period.start);
+      var end = parseDate(e.period && e.period.end);
+      var parts = e.participant || [];
+      // Doctor: the primary performer if marked, else the first person listed.
+      var lead = parts.filter(function (p) { return codes(p.type).some(function (k) { return k.code === "PPRF"; }); })[0] || parts[0];
+      var who = lead ? practitionerName(lead.individual) : "";
+      // Location: the Location's name and address, and the clinic (service provider) running it.
+      var locRef = (e.location || []).map(function (l) { return l.location; }).filter(Boolean)[0];
+      var loc = get("Location", locRef);
+      var org = get("Organization", e.serviceProvider);
+      var place = (loc && loc.name) || (locRef && locRef.display) || "";
+      var clinic = (org && org.name) || (e.serviceProvider && e.serviceProvider.display) || "";
+      var address = (loc && loc.address && formatAddress(loc.address)) || (org && org.address && formatAddress(org.address[0])) || "";
+      var where = place || clinic;
+      var cat = encounterCategory(e);
+      encounters[e.id] = {
+        kind: "visit", id: e.id, res: e, cat: cat, date: start, end: end,
+        title: cc(e.type).replace(/\s*\((procedure|encounter|regime\/therapy)\)\s*$/i, "") || "Visit",
+        reason: cc(e.reasonCode), who: who, where: where, place: place, clinic: clinic, address: address,
+        conditions: [], meds: [], obs: [], notes: [], procs: [], reports: [], immunizations: [],
+        sensitive: cat === "therapy"
+      };
+    });
+    function attach(key, r, encRef) {
+      var e = encounters[refId(encRef)];
+      if (e) e[key].push(r);
+      return e;
+    }
+
+    var conditions = list("Condition").map(function (c) {
+      var e = attach("conditions", c, c.encounter);
+      var sens = SENSITIVE.test(cc(c.code));
+      if (sens && e) e.sensitive = true;
+      return { res: c, text: cc(c.code).replace(/\s*\(disorder\)\s*$/i, ""), sensitive: sens, sdoh: sdohCondition(c),
+               active: isActive(c), date: parseDate(c.onsetDateTime || c.recordedDate) };
+    });
+
+    var medsById = {};
+    list("Medication").forEach(function (m) { medsById[m.id] = m; });
+    var dispenseFor = {};
+    list("MedicationDispense").forEach(function (d) {
+      (d.authorizingPrescription || []).forEach(function (r) {
+        var id = refId(r), when = parseDate(d.whenHandedOver || d.whenPrepared);
+        if (id && (!dispenseFor[id] || (when && when > dispenseFor[id]))) dispenseFor[id] = when;
+      });
+    });
+    function medName(r) {
+      if (r.medicationCodeableConcept) return cc(r.medicationCodeableConcept);
+      var m = r.medicationReference && medsById[refId(r.medicationReference)];
+      return m ? cc(m.code) : (r.medicationReference && r.medicationReference.display) || "Medication";
+    }
+    function doseText(r) {
+      var d = (r.dosageInstruction || r.dosage || [])[0];
+      if (!d) return "";
+      if (d.text) return d.text;
+      var parts = [];
+      var dr = (d.doseAndRate || [])[0];
+      if (dr && dr.doseQuantity) parts.push(num(dr.doseQuantity.value) + " " + (dr.doseQuantity.unit || ""));
+      var rep = d.timing && d.timing.repeat;
+      if (rep && rep.frequency && rep.period) parts.push(rep.frequency + " time" + (rep.frequency > 1 ? "s" : "") + " every " + (rep.period > 1 ? rep.period + " " : "") + ({ h: "hour", d: "day", wk: "week", mo: "month" }[rep.periodUnit] || rep.periodUnit || "") + (rep.period > 1 ? "s" : ""));
+      if (d.asNeededBoolean) parts.push("as needed");
+      return parts.join(", ").trim();
+    }
+    var medGroups = {};
+    list("MedicationRequest").forEach(function (r) {
+      attach("meds", r, r.encounter);
+      var name = medName(r), key = name.toLowerCase();
+      var g = medGroups[key] = medGroups[key] || { name: name, requests: [], self: false };
+      g.requests.push({ res: r, status: r.status || "unknown", date: parseDate(r.authoredOn), filled: dispenseFor[r.id] || null,
+                        who: (r.requester && r.requester.display) || "", dose: doseText(r) });
+    });
+    list("MedicationStatement").forEach(function (s) {
+      var name = medName(s), key = name.toLowerCase();
+      var g = medGroups[key] = medGroups[key] || { name: name, requests: [], self: true };
+      g.requests.push({ res: s, status: s.status || "unknown", date: parseDate(s.dateAsserted || s.effectiveDateTime), filled: null,
+                        who: "You or your care team reported this", dose: doseText(s), statement: true });
+    });
+    var meds = Object.keys(medGroups).map(function (k) {
+      var g = medGroups[k];
+      g.requests.sort(function (a, b) { return (b.date || 0) - (a.date || 0); });
+      g.latest = g.requests[0];
+      g.current = g.requests.some(function (x) { return x.status === "active" || x.status === "on-hold"; });
+      g.sensitive = SENSITIVE.test(g.name) || /sertraline|fluoxetine|escitalopram|citalopram|paroxetine|bupropion|venlafaxine|duloxetine|buprenorphine|naltrexone|methadone|lithium|quetiapine|aripiprazole/i.test(g.name);
+      return g;
+    }).sort(function (a, b) { return (b.latest.date || 0) - (a.latest.date || 0); });
+
+    var labObs = [], surveyObs = [], vitalObs = [];
+    list("Observation").forEach(function (o) {
+      attach("obs", o, o.encounter);
+      var cats = codes(o.category).map(function (k) { return k.code; });
+      var item = { res: o, name: cc(o.code), code: (codes(o.code)[0] || {}).code || cc(o.code),
+                   date: parseDate(o.effectiveDateTime || (o.effectivePeriod && o.effectivePeriod.start) || o.issued) };
+      if (cats.indexOf("laboratory") >= 0) labObs.push(item);
+      else if (cats.indexOf("survey") >= 0 || cats.indexOf("social-history") >= 0 || cats.indexOf("sdoh") >= 0) surveyObs.push(item);
+      else if (cats.indexOf("vital-signs") >= 0) vitalObs.push(item);
+    });
+    var labById = {};
+    labObs.forEach(function (o) { labById[o.res.id] = o; });
+
+    var reports = [], used = {};
+    list("DiagnosticReport").forEach(function (r) {
+      var cat = codes(r.category).map(function (k) { return (k.code || "").toUpperCase(); });
+      var isLab = cat.indexOf("LAB") >= 0 || /lab/i.test(cc(r.category));
+      if (!isLab) return;
+      var results = (r.result || []).map(function (x) { return labById[refId(x)]; }).filter(Boolean);
+      results.forEach(function (o) { used[o.res.id] = true; });
+      var e = attach("reports", r, r.encounter);
+      reports.push({ kind: "lab", id: r.id, res: r, date: parseDate(r.effectiveDateTime || r.issued), title: cc(r.code) || "Lab results",
+                     results: results, encounterId: e ? e.id : null, where: (r.performer || []).map(function (p) { return p.display; }).filter(Boolean)[0] || (e && e.where) || "" });
+    });
+    // Lab results that no report lists are grouped by day so they still appear.
+    var loose = {};
+    labObs.forEach(function (o) {
+      if (used[o.res.id] || !o.date) return;
+      var day = o.date.getFullYear() + "-" + (o.date.getMonth() + 1) + "-" + o.date.getDate();
+      (loose[day] = loose[day] || []).push(o);
+    });
+    Object.keys(loose).forEach(function (day) {
+      var group = loose[day], e = encounters[refId(group[0].res.encounter)];
+      reports.push({ kind: "lab", id: "day-" + day, res: null, date: group[0].date, title: group.length === 1 ? group[0].name : group.length + " lab results",
+                     results: group, encounterId: e ? e.id : null, where: e ? e.where : "" });
+    });
+    reports.forEach(function (r) {
+      r.outCount = r.results.filter(function (o) { return labStatus(o).out; }).length;
+    });
+
+    list("DocumentReference").forEach(function (d) {
+      var encRef = d.context && (Array.isArray(d.context.encounter) ? d.context.encounter[0] : d.context.encounter);
+      attach("notes", d, encRef);
+    });
+    list("Procedure").forEach(function (p) { attach("procs", p, p.encounter); });
+    list("Immunization").forEach(function (i) { attach("immunizations", i, i.encounter); });
+
+    // Primary care provider: Patient.generalPractitioner (a doctor and/or clinic), else managingOrganization.
+    function findPcp() {
+      var gp = patient.generalPractitioner || [];
+      var doc = gp.filter(function (r) { return !/^Organization\//.test(r.reference || ""); })[0];
+      var orgRef = gp.filter(function (r) { return /^Organization\//.test(r.reference || ""); })[0] || patient.managingOrganization;
+      if (!doc && !orgRef) return null;
+      var o = orgRef && get("Organization", orgRef);
+      var phone = o && ((o.telecom || []).filter(function (t) { return t.system === "phone"; })[0] || {}).value;
+      return { name: doc ? practitionerName(doc) : orgName(orgRef), clinic: doc && orgRef ? orgName(orgRef) : "",
+               phone: phone || "", address: o && o.address ? formatAddress(o.address[0]) : "", source: "From your record" };
+    }
+    // Insurance: the newest active Coverage; else the insurer on the most recent claim.
+    function findInsurance() {
+      var cov = list("Coverage").filter(function (c) { return !c.status || c.status === "active"; })
+        .sort(function (a, b) { return (parseDate(b.period && b.period.start) || 0) - (parseDate(a.period && a.period.start) || 0); })[0];
+      if (cov) {
+        var payer = (cov.payor || [])[0];
+        var plan = ((cov.class || []).filter(function (c) { return codes(c.type).some(function (k) { return k.code === "plan"; }); })[0] || {}).name;
+        return { name: orgName(payer) || cc(cov.type) || "Insurance", plan: plan || cc(cov.type) || "",
+                 member: cov.subscriberId || "", since: parseDate(cov.period && cov.period.start), source: "From your record" };
+      }
+      var eob = list("ExplanationOfBenefit").sort(function (a, b) { return (parseDate(b.created) || 0) - (parseDate(a.created) || 0); })[0];
+      if (eob) {
+        var nm = orgName(eob.insurer) || ((eob.insurance || [])[0] && (eob.insurance[0].coverage || {}).display) || "";
+        if (/no[_ ]insurance/i.test(nm)) return { name: "No insurance on your most recent claim", plan: "", member: "", none: true, source: "From a claim dated " + fmt(parseDate(eob.created)) };
+        if (nm) return { name: nm, plan: "", member: "", source: "From a claim dated " + fmt(parseDate(eob.created)) };
+      }
+      return null;
+    }
+
+    var visits = Object.keys(encounters).map(function (k) { return encounters[k]; });
+    var timeline = visits.concat(reports).sort(function (a, b) { return (b.date || 0) - (a.date || 0); });
+
+    var needs = NEEDS.map(function (n) {
+      var recs = conditions.filter(function (c) { return c.sdoh === n.id; });
+      var answers = surveyObs.filter(function (o) {
+        var a = obsValue(o.res);
+        return n.re.test(o.name) && a;
+      });
+      var activeRec = recs.filter(function (c) { return c.active; });
+      var flaggedAnswer = answers.filter(function (o) { return NEEDS_POSITIVE.test(obsValue(o.res)); });
+      var latest = recs.concat(answers).sort(function (a, b) { return (b.date || 0) - (a.date || 0); })[0];
+      return { id: n.id, name: n.name, records: recs, answers: answers,
+               need: activeRec.length > 0 || flaggedAnswer.length > 0 ? true : (recs.length || answers.length ? false : null),
+               latest: latest || null };
+    });
+
+    return {
+      patient: patient, visits: encounters, reports: reports, timeline: timeline, conditions: conditions,
+      meds: meds, labObs: labObs, surveyObs: surveyObs, vitalObs: vitalObs, needs: needs,
+      allergies: list("AllergyIntolerance"), immunizations: list("Immunization"),
+      pcp: findPcp(), insurance: findInsurance(),
+      counts: Object.keys(by).map(function (t) { return { type: t, n: by[t].length }; }).sort(function (a, b) { return b.n - a.n; })
+    };
+  }
+
+  function obsValue(o) {
+    if (!o) return "";
+    if (o.valueQuantity) return num(o.valueQuantity.value) + (o.valueQuantity.unit ? " " + o.valueQuantity.unit : "");
+    if (o.valueCodeableConcept) return cc(o.valueCodeableConcept);
+    if (o.valueString != null) return o.valueString;
+    if (o.valueBoolean != null) return o.valueBoolean ? "Yes" : "No";
+    if (o.valueInteger != null) return String(o.valueInteger);
+    if (o.component && o.component.length) return o.component.map(function (c) { return cc(c.code) + ": " + obsValue(c); }).join("; ");
+    return "";
+  }
+  function labStatus(o) {
+    var r = o.res, v = r.valueQuantity && typeof r.valueQuantity.value === "number" ? r.valueQuantity.value : null;
+    var rr = (r.referenceRange || [])[0] || {};
+    var lo = rr.low && typeof rr.low.value === "number" ? rr.low.value : null;
+    var hi = rr.high && typeof rr.high.value === "number" ? rr.high.value : null;
+    var interp = codes(r.interpretation).map(function (k) { return (k.code || "").toUpperCase(); })[0] || "";
+    var high = /^(H|HH|HU|>)/.test(interp) || (v != null && hi != null && v > hi);
+    var low = /^(L|LL|LU|<)/.test(interp) || (v != null && lo != null && v < lo);
+    var abnormal = /^(A|AA)$/.test(interp);
+    var rangeText = rr.text || (lo != null && hi != null ? lo + " to " + hi : hi != null ? "Under " + num(hi) : lo != null ? "Over " + num(lo) : "");
+    return { v: v, lo: lo, hi: hi, high: high, low: low, out: high || low || abnormal, rangeText: rangeText,
+             flag: high ? "Above range" : low ? "Below range" : abnormal ? "Abnormal" : (rangeText ? "In range" : "") };
+  }
+
+  /* ---------- loading ---------- */
+
+  function setLoading(text) {
+    put(app, h("p", { class: "loading", role: "status" }, text));
+  }
+
+  function loadFromServer(client) {
+    var pid = client.patient.id;
+    var base = "patient=" + encodeURIComponent(pid);
+    var plan = [
+      ["Encounter", "Encounter?" + base + "&_sort=-date&_count=100&_include=Encounter:location&_include=Encounter:participant&_include=Encounter:service-provider", 3],
+      ["Condition", "Condition?" + base + "&_count=200", 3],
+      ["MedicationRequest", "MedicationRequest?" + base + "&_include=MedicationRequest:medication&_count=200", 3],
+      ["MedicationDispense", "MedicationDispense?" + base + "&_count=200", 2],
+      ["MedicationStatement", "MedicationStatement?" + base + "&_count=200", 2],
+      ["Observation (labs)", "Observation?" + base + "&category=laboratory&_sort=-date&_count=200", 3],
+      ["Observation (vital signs)", "Observation?" + base + "&category=vital-signs&_sort=-date&_count=200", 2],
+      ["Observation (surveys)", "Observation?" + base + "&category=survey&_sort=-date&_count=100", 1],
+      ["Observation (social history)", "Observation?" + base + "&category=social-history&_sort=-date&_count=100", 1],
+      ["DiagnosticReport", "DiagnosticReport?" + base + "&_sort=-date&_count=100", 3],
+      ["DocumentReference", "DocumentReference?" + base + "&_sort=-date&_count=50", 2],
+      ["Procedure", "Procedure?" + base + "&_count=200", 2],
+      ["Immunization", "Immunization?" + base + "&_count=100", 1],
+      ["AllergyIntolerance", "AllergyIntolerance?" + base + "&_count=100", 1],
+      ["Coverage", "Coverage?" + base + "&_count=20", 1],
+      // Only used to name the insurer when there is no Coverage record, so a failure here is not reported.
+      ["ExplanationOfBenefit", "ExplanationOfBenefit?" + base + "&_sort=-created&_count=5", 1, true]
+    ];
+    var done = 0;
+    setLoading("Loading your records…");
+    var patientP = client.patient.read();
+    var lists = plan.map(function (p) {
+      return client.request(p[1], { pageLimit: p[2], flat: true })
+        .then(function (rows) {
+          rows = Array.isArray(rows) ? rows : (rows ? [rows] : []);
+          // A full last page means the search stopped at its page limit, so older records may be missing.
+          var perPage = +((/_count=(\d+)/.exec(p[1]) || [])[1] || 0);
+          var own = rows.filter(function (r) { return r && p[0].indexOf(r.resourceType) === 0; }).length;
+          if (perPage && own >= perPage * p[2]) S.truncated.push(p[0]);
+          return rows;
+        })
+        .catch(function (err) {
+          S.failed[p[0]] = true;
+          if (!p[3]) S.warnings.push(p[0] + " could not be loaded: " + (err && err.message ? err.message : String(err)));
+          return [];
+        })
+        .then(function (rows) {
+          done++;
+          setLoading("Loading your records… " + done + " of " + plan.length);
+          return rows;
+        });
+    });
+    return Promise.all([patientP, Promise.all(lists)]).then(function (out) {
+      var seen = {}, all = [];
+      out[1].forEach(function (rows) {
+        rows.forEach(function (r) {
+          var key = r && r.resourceType + "/" + r.id;
+          if (r && !seen[key]) { seen[key] = true; all.push(r); }
+        });
+      });
+      S.patient = out[0];
+      S.res = all;
+      var have = {};
+      all.forEach(function (r) { have[r.resourceType + "/" + r.id] = true; });
+      var refs = (S.patient.generalPractitioner || []).concat(S.patient.managingOrganization ? [S.patient.managingOrganization] : [])
+        .map(function (r) { return r && r.reference; })
+        .filter(function (ref) { return ref && /^(Practitioner|Organization|PractitionerRole)\/[^/]+$/.test(ref) && !have[ref]; });
+      return Promise.all(refs.map(function (ref) { return client.request(ref).catch(function () { return null; }); }))
+        .then(function (extra) { extra.forEach(function (r) { if (r && r.resourceType) all.push(r); }); });
+    }).then(function () {
+      try { S.serverLabel = new URL(client.state.serverUrl).host; } catch (e) { S.serverLabel = "your health record"; }
+    });
+  }
+
+  function boot() {
+    var params = new URLSearchParams(location.search);
+    var start;
+    if (params.has("demo")) {
+      if (!window.DEMO_DATA) { showSignedOut(new Error("The sample data file did not load.")); return; }
+      S.demo = true;
+      S.patient = window.DEMO_DATA.patient;
+      S.res = window.DEMO_DATA.resources;
+      S.serverLabel = window.DEMO_DATA.serverLabel;
+      start = Promise.resolve();
+    } else if (!window.FHIR) {
+      showSignedOut(new Error("The SMART sign-in library did not load. Check your connection and reload."));
+      return;
+    } else {
+      setLoading("Finishing sign-in…");
+      start = FHIR.oauth2.ready().then(function (client) { S.client = client; return loadFromServer(client); });
+    }
+    start.then(function () {
+      S.model = buildModel(S.patient, S.res);
+      window.addEventListener("hashchange", render);
+      render();
+    }).catch(showSignedOut);
+  }
+
+  function showSignedOut(err) {
+    nav.hidden = true;
+    var msg = err && err.message ? err.message : String(err || "");
+    var noSession = /state|no .*session|not found in storage|launch/i.test(msg);
+    put(app, 
+      h("h1", null, "Your health history"),
+      h("p", { class: "muted" }, "See every visit, medication, note and lab result from your providers in one place."),
+      noSession ? null : h("div", { class: "banner error", role: "alert" }, "Sign-in did not finish: " + msg),
+      h("a", { class: "btn primary block", href: "launch.html" }, "Sign in with a sandbox patient"),
+      h("a", { class: "btn block", href: "launch/launch.html" }, "Choose from all sandbox patients"),
+      h("a", { class: "btn block", href: "index.html?demo=1" }, "Try it with sample data")
+    );
+  }
+
+  /* ---------- routing and shared pieces ---------- */
+
+  var TABS = [
+    { hash: "#/", label: "Timeline", icon: "list", match: /^#?\/?$|^#\/(visit|lab|add)/ },
+    { hash: "#/meds", label: "Medications", icon: "pill", match: /^#\/meds/ },
+    { hash: "#/share", label: "Share", icon: "share", match: /^#\/(share|emergency)/ },
+    { hash: "#/profile", label: "Profile", icon: "user", match: /^#\/(profile|needs)/ }
+  ];
+  function renderNav(hash) {
+    nav.hidden = false;
+    put(nav, h("div", { class: "nav-inner" }, TABS.map(function (t) {
+      var on = t.match.test(hash);
+      return h("a", { href: t.hash, "aria-current": on ? "page" : null }, icon(t.icon, 22), t.label);
+    })));
+  }
+
+  function render() {
+    var hash = location.hash || "#/";
+    var parts = hash.replace(/^#\/?/, "").split("/");
+    var view;
+    try {
+      switch (parts[0]) {
+        case "": view = viewTimeline(); break;
+        case "visit": view = viewVisit(decodeURIComponent(parts[1] || "")); break;
+        case "add": view = viewAddVisit(decodeURIComponent(parts[1] || "")); break;
+        case "lab": view = viewLab(decodeURIComponent(parts[1] || "")); break;
+        case "meds": view = viewMeds(); break;
+        case "needs": view = viewNeeds(); break;
+        case "share": view = viewShare(); break;
+        case "emergency": view = viewEmergency(); break;
+        case "profile": view = viewProfile(); break;
+        default: view = notFound();
+      }
+    } catch (e) {
+      view = [h("div", { class: "banner error", role: "alert" }, "This screen could not be shown: " + e.message), backBar("Timeline")];
+      if (window.console) console.error(e);
+    }
+    renderNav(hash);
+    put(app, [].concat(view));
+    var heading = app.querySelector("h1");
+    document.title = (heading ? heading.textContent + " | " : "") + "Health history";
+    window.scrollTo(0, 0);
+    if (render.started) app.focus({ preventScroll: true });
+    render.started = true;
+  }
+  function notFound() { return [backBar(""), h("h1", null, "Not found"), h("p", { class: "muted" }, "This record isn't in what was loaded.")]; }
+  function backBar(title, href) {
+    return h("div", { class: "topbar" },
+      h("a", { class: "icon-btn", href: href || "#/", "aria-label": "Back" }, icon("back", 22)),
+      h("span", { class: "title" }, title),
+      h("span", { style: "width:44px" }));
+  }
+  function kindLine(cat, extra) {
+    var c = CAT[cat];
+    return h("div", { class: "kind" }, h("span", { class: "dot", style: "background:" + c.color }), c.label + (extra ? " · " + extra : ""));
+  }
+  function sourceLine(text) {
+    return h("p", { class: "tiny muted row", style: "gap:8px" }, icon("refresh", 14), text);
+  }
+  function switchBtn(label, sub, on, onToggle, variant) {
+    return h("button", { class: "switch" + (variant ? " " + variant : ""), "aria-pressed": on ? "true" : "false", onclick: onToggle },
+      h("span", { class: "grow" }, h("span", { style: "display:block;font-weight:500" }, label), sub ? h("span", { class: "tiny muted" }, sub) : null),
+      h("span", { class: "track" }));
+  }
+
+  /* ---------- timeline ---------- */
+
+  function viewTimeline() {
+    var m = S.model;
+    var listBox = h("div", { class: "stack" });
+    var chipsBox = h("div", { class: "chips", role: "group", "aria-label": "Filter by type" });
+    var filters = [["all", "All"], ["visit", "Visits"], ["therapy", "Therapy"], ["lab", "Labs"], ["urgent", "Urgent and hospital"]];
+
+    function matches(item) {
+      var group = item.kind === "lab" ? "lab" : CAT[item.cat].group;
+      if (S.ui.filter !== "all" && group !== S.ui.filter) return false;
+      if (!S.ui.q) return true;
+      var hay = [item.title, item.who, item.where, item.reason, item.kind === "lab" ? item.results.map(function (o) { return o.name; }).join(" ") : "",
+                 item.conditions ? item.conditions.map(function (c) { return cc(c.code); }).join(" ") : ""].join(" ").toLowerCase();
+      return hay.indexOf(S.ui.q.toLowerCase()) >= 0;
+    }
+    function drawChips() {
+      put(chipsBox, filters.map(function (f) {
+        return h("button", { class: "chip", "aria-pressed": S.ui.filter === f[0] ? "true" : "false",
+          onclick: function () { S.ui.filter = f[0]; S.ui.shown = 40; drawChips(); drawList(); } }, f[1]);
+      }));
+    }
+    function drawList() {
+      var items = fullTimeline().filter(matches);
+      var shown = items.slice(0, S.ui.shown);
+      var out = [], lastMonth = "";
+      if (!items.length) {
+        out.push(h("div", { class: "card", style: "text-align:center" },
+          h("h2", null, "No records match"),
+          h("p", { class: "small muted", style: "margin:6px 0 12px" }, S.ui.q ? "Try another word." : "Nothing of this type was found in your records."),
+          h("button", { class: "btn", onclick: function () { S.ui.q = ""; S.ui.filter = "all"; search.value = ""; drawChips(); drawList(); } }, "Show everything")));
+      }
+      shown.forEach(function (it) {
+        var month = it.date ? fmt(it.date, { month: "long", year: "numeric" }) : "Date unknown";
+        if (month !== lastMonth) { out.push(h("p", { class: "label", style: "margin-top:6px" }, month)); lastMonth = month; }
+        out.push(timelineItem(it));
+      });
+      if (items.length > shown.length) {
+        out.push(h("button", { class: "btn block", onclick: function () { S.ui.shown += 40; drawList(); } },
+          "Show more (" + (items.length - shown.length) + " older)"));
+      }
+      put(listBox, out);
+    }
+
+    var search = h("input", { type: "search", placeholder: "Search visits, doctors, results", "aria-label": "Search your records", value: S.ui.q,
+      oninput: function (e) { S.ui.q = e.target.value.trim(); S.ui.shown = 40; drawList(); } });
+    var flagged = m.needs.filter(function (n) { return n.need; });
+    var name = firstName(m.patient);
+    drawChips(); drawList();
+    return [
+      h("div", { class: "spread", style: "align-items:flex-end;flex-wrap:wrap" },
+        h("div", null, h("p", { class: "small muted" }, name ? "Hello, " + name : "Hello"), h("h1", null, "Your health history")),
+        h("a", { class: "btn primary", href: "#/add", style: "flex:none" }, "+ Add a visit")),
+      h("label", { class: "search" }, icon("search", 18), search),
+      h("div", { class: "row small muted", style: "gap:8px" },
+        h("span", { class: "dot", style: "background:#16A34A" }),
+        h("span", { class: "grow" }, m.timeline.length + " records from " + S.serverLabel),
+        h("a", { href: "#/profile", style: "font-weight:600" }, "Source")),
+      h("a", { class: "item", href: "#/needs", style: "align-items:center" },
+        h("span", { class: "tile " + (flagged.length ? "warn" : "") }, icon("home", 18)),
+        h("span", { class: "grow" }, h("span", { style: "display:block;font-weight:600" }, "Everyday needs"),
+          h("span", { class: "tiny muted" }, flagged.length ? flagged.length + " need" + (flagged.length > 1 ? "s" : "") + " recorded: " + flagged.map(function (n) { return n.name.toLowerCase(); }).join(", ") + " · private" : "Housing, food, rides · private")),
+        icon("chev", 18)),
+      (S.warnings.length || S.truncated.length) ? h("a", { class: "banner warn", href: "#/profile", role: "alert" }, icon("alert", 18),
+        h("span", null, S.warnings.length ? "Some of your records could not be loaded, so this history may be incomplete. See Profile for details."
+          : "You have more records than this app loads at once, so the oldest may be missing. See Profile for details.")) : null,
+      chipsBox,
+      listBox
+    ];
+  }
+
+  function timelineItem(it) {
+    var d = it.date;
+    var href, kind, title, who, meta, badge = null;
+    if (it.kind === "lab") {
+      href = "#/lab/" + encodeURIComponent(it.id);
+      kind = kindLine("lab");
+      title = it.title;
+      who = it.where;
+      meta = it.results.length + " result" + (it.results.length === 1 ? "" : "s") + (it.outCount ? " · " + it.outCount + " outside range" : "");
+      if (it.outCount) badge = h("span", { class: "badge warn", style: "margin-left:auto" }, "Check");
+    } else {
+      href = "#/visit/" + encodeURIComponent(it.id);
+      kind = kindLine(it.cat);
+      title = it.title;
+      who = [it.who, it.where].filter(Boolean).join(" · ");
+      var bits = [];
+      if (it.notes.length) bits.push(it.notes.length === 1 ? "Note" : it.notes.length + " notes");
+      if (it.meds.length) bits.push(it.meds.length + " medication" + (it.meds.length > 1 ? "s" : ""));
+      if (it.reports.length) bits.push("lab results");
+      if (!bits.length && it.reason) bits.push(it.reason);
+      meta = bits.join(" · ");
+      if (it.sensitive) badge = h("span", { class: "badge private", style: "margin-left:auto" }, icon("lock", 11), "Private");
+      if (it.user) badge = h("span", { class: "badge", style: "margin-left:auto" }, "Added by you");
+    }
+    return h("a", { class: "item", href: href },
+      h("div", { class: "date" }, h("span", null, d ? fmt(d, { weekday: "short" }) : ""), h("b", null, d ? d.getDate() : "?")),
+      h("div", { class: "grow stack", style: "gap:3px" },
+        h("div", { class: "row", style: "gap:6px" }, kind, badge),
+        h("span", { class: "title" }, title),
+        who ? h("span", { class: "small muted" }, who) : null,
+        meta ? h("span", { class: "tiny", style: "color:var(--faint)" }, meta) : null));
+  }
+
+  /* ---------- visit detail ---------- */
+
+  /* ---------- visits the patient adds ---------- */
+  // The app can only read the health record (patient/*.read scopes), so visits a patient adds
+  // are saved in this browser, labeled "Added by you", and left out of sharing.
+
+  var VISIT_TYPES = [
+    ["primary", "Primary care visit", "visit"], ["specialist", "Specialist visit", "visit"],
+    ["therapy", "Therapy session", "therapy"], ["urgent", "Urgent care visit", "urgent"],
+    ["emergency", "Emergency room visit", "emergency"], ["hospital", "Hospital stay", "hospital"],
+    ["dental", "Dental visit", "visit"], ["vision", "Eye or vision visit", "visit"], ["other", "Other visit", "visit"]
+  ];
+  function myVisits() { return store(storeKey("visits")) || []; }
+  function saveMyVisits(list) { store(storeKey("visits"), list); }
+  function userItem(v) {
+    var t = VISIT_TYPES.filter(function (x) { return x[0] === v.type; })[0] || VISIT_TYPES[VISIT_TYPES.length - 1];
+    return { kind: "visit", user: true, id: "u-" + v.id, raw: v, cat: t[2], date: parseDate(v.date), end: null,
+             title: t[1], who: v.provider, where: v.place || "", reason: v.reason || "",
+             conditions: [], meds: [], obs: [], notes: [], procs: [], reports: [], immunizations: [], sensitive: t[2] === "therapy" };
+  }
+  function fullTimeline() {
+    return S.model.timeline.concat(myVisits().map(userItem)).sort(function (a, b) { return (b.date || 0) - (a.date || 0); });
+  }
+
+  function viewAddVisit(editId) {
+    var list = myVisits();
+    var existing = editId ? list.filter(function (v) { return "u-" + v.id === editId; })[0] : null;
+    if (editId && !existing) return notFound();
+    var v = existing || { type: "primary", date: new Date().toISOString().slice(0, 10) };
+    function field(id, label, input, hint) {
+      return h("div", { class: "field" }, h("label", { for: id }, label), input, hint ? h("span", { class: "tiny muted" }, hint) : null);
+    }
+    var type = h("select", { id: "av-type" }, VISIT_TYPES.map(function (t) { return h("option", { value: t[0], selected: v.type === t[0] }, t[1]); }));
+    var provider = h("input", { id: "av-provider", autocomplete: "off", placeholder: "e.g. Dr. Lee", value: v.provider || "" });
+    var place = h("input", { id: "av-place", autocomplete: "off", placeholder: "e.g. Riverside Clinic, 12 Main St", value: v.place || "" });
+    var date = h("input", { id: "av-date", type: "date", value: v.date || "", max: new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10) });
+    var reason = h("input", { id: "av-reason", autocomplete: "off", placeholder: "e.g. Follow-up for knee pain", value: v.reason || "" });
+    var notes = h("textarea", { id: "av-notes", rows: "4", placeholder: "What was discussed, tests ordered, next steps", style: "resize:vertical" });
+    notes.value = v.notes || "";
+    var err = h("p", { class: "field-error", role: "alert", hidden: true });
+    [provider, date].forEach(function (x) { x.addEventListener("input", function () { err.hidden = true; }); });
+    function save() {
+      var p = provider.value.trim(), d = date.value;
+      if (!p) { err.textContent = "Enter the doctor or clinician you saw."; err.hidden = false; provider.focus(); return; }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { err.textContent = "Enter the date of the visit."; err.hidden = false; date.focus(); return; }
+      var rec = { id: existing ? existing.id : Date.now().toString(36), type: type.value, provider: p, place: place.value.trim(),
+                  date: d, reason: reason.value.trim(), notes: notes.value.trim(), added: existing ? existing.added : new Date().toISOString() };
+      var next = myVisits().filter(function (x) { return x.id !== rec.id; }).concat([rec]);
+      saveMyVisits(next);
+      location.hash = "#/visit/u-" + rec.id;
+    }
+    return [
+      backBar(existing ? "Edit visit" : "Add a visit", existing ? "#/visit/u-" + existing.id : "#/"),
+      h("div", { class: "stack", style: "gap:4px" }, h("h1", null, existing ? "Edit your visit" : "Add a visit"),
+        h("p", { class: "small muted" }, "For a visit that isn't in your health record, such as a therapist or a clinic without online records. It's saved on this device only and isn't shared.")),
+      h("div", { class: "card stack", style: "gap:14px" },
+        field("av-type", "Type of visit", type),
+        field("av-provider", "Doctor or clinician", provider),
+        field("av-place", "Location (optional)", place),
+        field("av-date", "Date", date),
+        field("av-reason", "Reason for visit (optional)", reason),
+        field("av-notes", "Notes (optional)", notes),
+        err,
+        h("div", { class: "row", style: "gap:8px" },
+          h("a", { class: "btn grow", href: existing ? "#/visit/u-" + existing.id : "#/" }, "Cancel"),
+          h("button", { class: "btn primary grow", onclick: save }, existing ? "Save changes" : "Add visit")))
+    ];
+  }
+
+  function viewUserVisit(id) {
+    var raw = myVisits().filter(function (v) { return "u-" + v.id === id; })[0];
+    if (!raw) return notFound();
+    var e = userItem(raw);
+    var confirmBox = h("div");
+    function askDelete() {
+      put(confirmBox, h("div", { class: "banner warn", role: "alert", style: "flex-direction:column" },
+        h("span", null, "Delete this visit? This can't be undone."),
+        h("div", { class: "row", style: "gap:8px;width:100%" },
+          h("button", { class: "btn grow", onclick: function () { put(confirmBox); } }, "Keep it"),
+          h("button", { class: "btn danger grow", onclick: function () {
+            saveMyVisits(myVisits().filter(function (v) { return v.id !== raw.id; }));
+            location.hash = "#/";
+          } }, "Delete"))));
+    }
+    var facts = [];
+    if (e.reason) facts.push(section("Reason for visit", [h("p", null, e.reason)]));
+    if (raw.notes) facts.push(section("Your notes", [h("p", { class: "note-body" }, raw.notes)]));
+    return [
+      backBar("Visit"),
+      h("div", { class: "stack", style: "gap:6px" }, kindLine(e.cat), h("h1", null, e.title), h("p", { class: "small muted" }, e.date ? fmtLong(e.date) : "Date unknown")),
+      h("div", { class: "banner info" }, icon("user", 16),
+        h("span", null, "You added this visit on " + fmt(parseDate(raw.added)) + ". It isn't part of your health record, it's saved on this device only, and it isn't included when you share.")),
+      doctorLocationCard(e),
+      facts.length ? h("div", { class: "card list" }, facts) : null,
+      h("div", { class: "row", style: "gap:8px" },
+        h("a", { class: "btn grow", href: "#/add/" + encodeURIComponent(id) }, "Edit"),
+        h("button", { class: "btn danger grow", onclick: askDelete }, "Delete")),
+      confirmBox
+    ];
+  }
+
+  function viewVisit(id) {
+    if (/^u-/.test(id)) return viewUserVisit(id);
+    var e = S.model.visits[id];
+    if (!e) return notFound();
+    var out = [backBar(e.cat === "therapy" ? "Session" : "Visit")];
+    var timeLine = e.date ? fmtLong(e.date) + " · " + fmtTime(e.date) : "Date unknown";
+    if (e.date && e.end) {
+      var mins = Math.round((e.end - e.date) / 60000);
+      if (mins > 0 && mins < 600) timeLine += " · " + mins + " min";
+      else if (mins >= 1440) timeLine = fmt(e.date) + " to " + fmt(e.end);
+    }
+    out.push(h("div", { class: "stack", style: "gap:6px" }, kindLine(e.cat, e.res.class && e.res.class.display), h("h1", null, e.title), h("p", { class: "small muted" }, timeLine)));
+    if (e.sensitive) {
+      out.push(h("div", { class: "banner private" }, icon("lock", 18),
+        h("span", null, "Private. Left out of share links and exports unless you include private records on the Share screen.")));
+    }
+    out.push(doctorLocationCard(e));
+
+    var facts = [];
+    if (e.reason) facts.push(section("Reason for visit", [h("p", null, e.reason)]));
+    if (e.conditions.length) facts.push(section("Diagnoses", e.conditions.map(function (c) {
+      var k = codes(c.code)[0];
+      return h("div", { class: "spread" }, h("span", null, cc(c.code).replace(/\s*\(disorder\)\s*$/i, "")), k && k.code ? h("span", { class: "tiny muted" }, codeLabel(k)) : null);
+    })));
+    if (e.procs.length) facts.push(section("Procedures", e.procs.map(function (p) { return h("p", null, cc(p.code)); })));
+    if (e.meds.length) facts.push(section("Medications prescribed", e.meds.map(function (r) {
+      var g = S.model.meds.filter(function (x) { return x.requests.some(function (q) { return q.res === r; }); })[0];
+      return h("a", { href: "#/meds", class: "spread", style: "color:var(--ink)" }, h("span", null, g ? g.name : "Medication"), icon("chev", 16));
+    })));
+    if (e.immunizations.length) facts.push(section("Vaccines", e.immunizations.map(function (i) { return h("p", null, cc(i.vaccineCode)); })));
+    var otherObs = e.obs.filter(function (o) { return !S.model.labObs.some(function (l) { return l.res === o; }) && !S.model.surveyObs.some(function (s) { return s.res === o; }); });
+    if (otherObs.length) facts.push(section("Measurements", otherObs.slice(0, 12).map(function (o) {
+      return h("div", { class: "spread" }, h("span", null, cc(o.code)), h("span", { style: "font-weight:600" }, obsValue(o)));
+    })));
+    if (facts.length) out.push(h("div", { class: "card list" }, facts));
+
+    e.reports.forEach(function (r) {
+      var rep = S.model.reports.filter(function (x) { return x.res === r; })[0];
+      if (rep) out.push(h("a", { class: "banner info", href: "#/lab/" + encodeURIComponent(rep.id) }, icon("link", 16), h("span", null, "Lab results from this visit: " + rep.title)));
+    });
+
+    e.notes.forEach(function (d) { out.push(noteCard(d)); });
+    if (!e.notes.length && e.cat === "therapy") {
+      out.push(h("p", { class: "small muted" }, "No session notes came with this record. Most therapists keep their notes private."));
+    }
+    out.push(personalNote(e));
+    out.push(sourceLine("From " + S.serverLabel + (e.res.meta && e.res.meta.lastUpdated ? " · updated " + fmt(parseDate(e.res.meta.lastUpdated)) : "")));
+    return out;
+  }
+  // Doctor and location for a visit, with "Not recorded" rather than a blank when the record has none.
+  function doctorLocationCard(e) {
+    var place = e.place || e.where || "", clinic = e.clinic && e.clinic !== place ? e.clinic : "";
+    return h("div", { class: "card two-col", style: "gap:14px 20px" },
+      h("div", { class: "row", style: "align-items:flex-start" },
+        h("div", { class: "avatar", style: e.sensitive ? "background:var(--private-tint);color:var(--private)" : null }, e.who ? initials(e.who) : "?"),
+        h("div", { class: "grow" }, h("div", { class: "label", style: "margin:0 0 2px" }, "Doctor"),
+          h("div", { style: e.who ? "font-weight:600" : "color:var(--muted)" }, e.who || "Not recorded"))),
+      h("div", { class: "row", style: "align-items:flex-start" },
+        h("div", { class: "avatar", style: "background:#EEF0F3;color:var(--muted)" }, icon("home", 20)),
+        h("div", { class: "grow" }, h("div", { class: "label", style: "margin:0 0 2px" }, "Location"),
+          h("div", { style: place ? "font-weight:600" : "color:var(--muted)" }, place || "Not recorded"),
+          clinic ? h("div", { class: "small muted" }, clinic) : null,
+          e.address ? h("div", { class: "small muted" }, e.address) : null)));
+  }
+  function section(title, rows) {
+    return h("div", { class: "stack", style: "gap:6px;padding:12px 0" }, h("span", { class: "label" }, title), rows);
+  }
+  function codeLabel(k) {
+    var sys = k.system || "";
+    var name = /icd-10/.test(sys) ? "ICD-10" : /snomed/.test(sys) ? "SNOMED" : /loinc/.test(sys) ? "LOINC" : "";
+    return (name ? name + " " : "") + k.code;
+  }
+
+  function noteCard(d) {
+    var att = ((d.content || [])[0] || {}).attachment || {};
+    var body = h("div", { class: "note-body clamped" }, "Loading note…");
+    var toggle = h("button", { class: "btn", style: "align-self:flex-start", hidden: true }, "Show the whole note");
+    toggle.addEventListener("click", function () {
+      var clamped = body.classList.toggle("clamped");
+      toggle.textContent = clamped ? "Show the whole note" : "Show less";
+    });
+    function show(text, type) {
+      var t = /html/i.test(type || "") ? htmlToText(text) : String(text || "").trim();
+      body.textContent = t || "This note has no text.";
+      toggle.hidden = t.length < 500;
+      if (t.length < 500) body.classList.remove("clamped");
+    }
+    if (att.data) show(decodeB64(att.data), att.contentType);
+    else if (att.url && S.client) {
+      S.client.request(att.url).then(function (r) {
+        if (r && r.resourceType === "Binary" && r.data) show(decodeB64(r.data), r.contentType || att.contentType);
+        else show(typeof r === "string" ? r : "", att.contentType);
+      }).catch(function () { body.textContent = "This note could not be loaded."; });
+    } else body.textContent = "This note has no text attached.";
+    var author = (d.author || []).map(function (a) { return a.display; }).filter(Boolean)[0];
+    return h("div", { class: "card stack", style: "gap:10px" },
+      h("div", null, h("h2", null, cc(d.type) || "Clinical note"),
+        h("p", { class: "tiny muted" }, [author, fmt(parseDate(d.date))].filter(Boolean).join(" · "))),
+      body, toggle);
+  }
+
+  function personalNote(e) {
+    var key = storeKey("note:" + e.id);
+    var saved = store(key) || "";
+    var box = h("div", { class: "card stack", style: "gap:10px" });
+    function draw(editing) {
+      var kids = [h("h2", null, "Your notes"), h("p", { class: "small muted" }, "Only you can see these. They are saved on this device.")];
+      if (!editing && saved) {
+        kids.push(h("p", { class: "note-body", style: "background:#F9FAFB;border-radius:10px;padding:10px 12px" }, saved));
+        kids.push(h("button", { class: "btn", style: "align-self:flex-start", onclick: function () { draw(true); } }, "Edit note"));
+      } else {
+        var ta = h("textarea", { id: "pn-" + e.id, rows: "3", placeholder: "Questions to ask, what you want to remember", style: "resize:vertical" });
+        ta.value = saved;
+        var err = h("p", { class: "field-error", hidden: true }, "Write something first.");
+        ta.addEventListener("input", function () { err.hidden = true; });
+        kids.push(h("label", { class: "field", for: "pn-" + e.id }, "Note for this visit", ta), err,
+          h("button", { class: "btn primary", onclick: function () {
+            var v = ta.value.trim();
+            if (!v) { err.hidden = false; ta.focus(); return; }
+            saved = v; store(key, v); draw(false);
+          } }, "Save note"));
+      }
+      put(box, kids);
+    }
+    draw(!saved);
+    return box;
+  }
+
+  /* ---------- lab detail ---------- */
+
+  function viewLab(id) {
+    var r = S.model.reports.filter(function (x) { return x.id === id; })[0];
+    if (!r) return notFound();
+    var out = [backBar("Lab results")];
+    out.push(h("div", { class: "stack", style: "gap:6px" }, kindLine("lab"), h("h1", null, r.title), h("p", { class: "small muted" }, "Collected " + fmtLong(r.date))));
+    if (r.encounterId && S.model.visits[r.encounterId]) {
+      var e = S.model.visits[r.encounterId];
+      out.push(h("a", { class: "banner info", href: "#/visit/" + encodeURIComponent(e.id) }, icon("link", 16),
+        h("span", null, "Ordered at " + e.title.toLowerCase() + (e.who ? " with " + e.who : "") + ", " + fmt(e.date))));
+    }
+    var inRange = r.results.length - r.outCount;
+    out.push(h("div", { class: "row", style: "gap:8px;align-items:stretch" },
+      h("div", { class: "card grow" }, h("div", { style: "font-size:22px;font-weight:700" }, inRange), h("div", { class: "tiny muted" }, "In range or no range given")),
+      h("div", { class: "card grow", style: r.outCount ? "background:var(--warn-tint);border-color:#F5D9A8;color:var(--warn-ink)" : null },
+        h("div", { style: "font-size:22px;font-weight:700" }, r.outCount), h("div", { class: "tiny" }, "Outside range"))));
+
+    var listBox = h("div", { class: "stack", style: "gap:10px" });
+    var seg = h("div", { class: "seg", role: "group", "aria-label": "Show results" });
+    function draw() {
+      put(seg, 
+        h("button", { "aria-pressed": S.ui.labOnlyOut ? "false" : "true", onclick: function () { S.ui.labOnlyOut = false; draw(); } }, "All results"),
+        h("button", { "aria-pressed": S.ui.labOnlyOut ? "true" : "false", onclick: function () { S.ui.labOnlyOut = true; draw(); } }, "Outside range"));
+      var rows = r.results.filter(function (o) { return !S.ui.labOnlyOut || labStatus(o).out; });
+      if (S.ui.openLab == null) { var firstOut = r.results.filter(function (o) { return labStatus(o).out; })[0]; S.ui.openLab = firstOut ? firstOut.res.id : ""; }
+      put(listBox, rows.length ? rows.map(function (o) { return labCard(o, draw); }) : [h("p", { class: "muted small" }, "Nothing outside range.")]);
+    }
+    S.ui.openLab = null;
+    draw();
+    out.push(seg, listBox);
+    out.push(sourceLine("From " + (r.where || S.serverLabel) + (r.res && r.res.issued ? " · resulted " + fmt(parseDate(r.res.issued)) : "")));
+    return out;
+  }
+
+  function labCard(o, redraw) {
+    var st = labStatus(o);
+    var open = S.ui.openLab === o.res.id;
+    var head = h("button", { "aria-expanded": open ? "true" : "false", style: "display:flex;flex-direction:column;gap:10px;width:100%;padding:14px;border:none;background:transparent;text-align:left",
+      onclick: function () { S.ui.openLab = open ? "" : o.res.id; redraw(); } },
+      h("span", { class: "spread", style: "width:100%" }, h("span", { style: "font-weight:600" }, o.name),
+        h("span", { style: "font-weight:700;color:" + (st.out ? "var(--warn)" : "var(--ink)") }, obsValue(o.res) || "No value")),
+      rangeBar(st),
+      h("span", { class: "spread tiny", style: "width:100%" }, h("span", { class: "muted" }, st.rangeText ? "Range " + st.rangeText : "No reference range from the lab"),
+        st.flag ? h("span", { style: "font-weight:600;color:" + (st.out ? "var(--warn)" : "var(--ok)") }, st.flag) : null));
+    var card = h("div", { class: "card", style: "padding:0" }, head);
+    if (open) {
+      var hist = S.model.labObs.filter(function (x) { return x.code === o.code && x.res.valueQuantity && typeof x.res.valueQuantity.value === "number"; })
+        .sort(function (a, b) { return (a.date || 0) - (b.date || 0); });
+      var idx = hist.indexOf(o);
+      hist = hist.slice(Math.max(0, idx - 4), idx + 1);
+      var top = Math.max.apply(null, hist.map(function (x) { return x.res.valueQuantity.value; }).concat([1]));
+      var detail = h("div", { class: "stack", style: "gap:10px;padding:0 14px 14px" }, h("div", { style: "height:1px;background:var(--line)" }));
+      var note = (o.res.note || []).map(function (n) { return n.text; }).filter(Boolean).join(" ");
+      if (note) add(detail, [h("p", { class: "small" }, note)]);
+      if (hist.length > 1) {
+        add(detail, [h("span", { class: "label" }, "Past results"),
+          h("div", { class: "bars" }, hist.map(function (x) {
+            var v = x.res.valueQuantity.value, now = x === o;
+            return h("div", null, h("b", null, num(v)), h("i", { class: now ? "now" + (st.out ? " out" : "") : "", style: "height:" + Math.round(10 + 40 * v / top) + "px" }),
+              h("span", null, x.date ? fmt(x.date, { month: "short" }) + " '" + String(x.date.getFullYear()).slice(2) : ""));
+          }))]);
+      } else add(detail, [h("p", { class: "small muted" }, "No earlier results for this test.")]);
+      card.appendChild(detail);
+    }
+    return card;
+  }
+  function rangeBar(st) {
+    if (st.v == null || (st.lo == null && st.hi == null)) return null;
+    var lo = st.lo != null ? st.lo : 0;
+    var hi = st.hi != null ? st.hi : Math.max(st.v, lo) * 1.6;
+    var span = hi - lo || 1;
+    var min = Math.min(lo - span * 0.5, st.v), max = Math.max(hi + span * 0.5, st.v);
+    if (st.lo == null) min = Math.min(0, st.v);
+    var pct = function (x) { return Math.max(0, Math.min(100, (x - min) / (max - min) * 100)); };
+    return h("span", { class: "range", style: "display:block;width:100%" },
+      h("span", { class: "zone", style: "left:" + pct(lo) + "%;width:" + (pct(hi) - pct(lo)) + "%" }),
+      h("span", { class: "mark" + (st.out ? " out" : ""), style: "left:" + pct(st.v) + "%" }));
+  }
+
+  /* ---------- medications ---------- */
+
+  function viewMeds() {
+    var m = S.model;
+    var mine = store(storeKey("meds")) || [];
+    var current = m.meds.filter(function (g) { return g.current; });
+    var past = m.meds.filter(function (g) { return !g.current; });
+    var box = h("div", { class: "stack", style: "gap:10px" });
+    var seg = h("div", { class: "seg", role: "group", "aria-label": "Medication list" });
+    var formBox = h("div");
+    function draw() {
+      put(seg, 
+        h("button", { "aria-pressed": S.ui.medTab === "current" ? "true" : "false", onclick: function () { S.ui.medTab = "current"; draw(); } }, "Current · " + (current.length + mine.length)),
+        h("button", { "aria-pressed": S.ui.medTab === "past" ? "true" : "false", onclick: function () { S.ui.medTab = "past"; draw(); } }, "Past · " + past.length));
+      var cards = (S.ui.medTab === "current" ? current : past).map(medCard);
+      if (S.ui.medTab === "current") mine.forEach(function (x, i) {
+        cards.push(h("div", { class: "card stack", style: "gap:8px" },
+          h("div", { class: "spread" }, h("span", { style: "font-weight:600" }, x.name), h("span", { class: "badge" }, "Added by you")),
+          x.dose ? h("span", { class: "small muted" }, x.dose) : null,
+          h("button", { class: "btn", style: "align-self:flex-start", onclick: function () { mine.splice(i, 1); store(storeKey("meds"), mine); draw(); } }, "Remove")));
+      });
+      if (!cards.length) cards.push(h("p", { class: "muted small" }, S.ui.medTab === "current" ? "No current medications in your records." : "No past medications in your records."));
+      put(box, cards);
+    }
+    function drawForm(open) {
+      if (!open) { put(formBox, h("button", { class: "btn dashed block", onclick: function () { drawForm(true); } }, "Add a medication or supplement")); return; }
+      var name = h("input", { id: "mn", placeholder: "e.g. Vitamin D" }), dose = h("input", { id: "md", placeholder: "e.g. 1000 IU once daily" });
+      var err = h("p", { class: "field-error", hidden: true }, "Enter a name first.");
+      name.addEventListener("input", function () { err.hidden = true; });
+      put(formBox, h("div", { class: "card stack", style: "gap:12px;border-color:var(--accent)" },
+        h("h2", null, "Add a medication"),
+        h("label", { class: "field", for: "mn" }, "Name", name),
+        h("label", { class: "field", for: "md" }, "Dose and how often", dose),
+        err,
+        h("div", { class: "row", style: "gap:8px" },
+          h("button", { class: "btn grow", onclick: function () { drawForm(false); } }, "Cancel"),
+          h("button", { class: "btn primary grow", onclick: function () {
+            if (!name.value.trim()) { err.hidden = false; name.focus(); return; }
+            mine.push({ name: name.value.trim(), dose: dose.value.trim() }); store(storeKey("meds"), mine);
+            S.ui.medTab = "current"; drawForm(false); draw();
+          } }, "Add"))));
+      name.focus();
+    }
+    draw(); drawForm(false);
+    return [h("div", { class: "stack", style: "gap:4px" }, h("h1", null, "Medications"),
+              h("p", { class: "small muted" }, "From prescriptions, pharmacy fills and what you've told us. Medications you add stay on this device.")),
+            seg, box, formBox];
+  }
+  function medCard(g) {
+    var l = g.latest;
+    var steps = [];
+    if (l.statement) steps.push(["Reported " + fmt(l.date), true]);
+    else steps.push(["Prescribed " + fmt(l.date), true]);
+    if (!l.statement) steps.push([l.filled ? "Filled " + fmt(l.filled) : "No fill on record", !!l.filled]);
+    var statusWord = { active: "Active", "on-hold": "On hold", completed: "Completed", stopped: "Stopped", cancelled: "Cancelled", "entered-in-error": "Entered in error", draft: "Draft", unknown: "Status unknown" }[l.status] || l.status;
+    steps.push([statusWord, g.current]);
+    return h("div", { class: "card stack", style: "gap:10px" },
+      h("div", { class: "spread", style: "align-items:flex-start" },
+        h("div", { class: "grow" }, h("div", { style: "font-weight:600" }, g.name), l.dose ? h("div", { class: "small muted" }, l.dose) : null),
+        g.sensitive ? h("span", { class: "badge private" }, "Private") : g.self ? h("span", { class: "badge" }, "Self-reported") : null),
+      h("div", { class: "chips", style: "gap:6px" }, steps.map(function (s) { return h("span", { class: "badge " + (s[1] ? "ok" : "") , style: "font-size:12px;padding:4px 10px" }, s[0]); })),
+      h("p", { class: "tiny muted" }, [l.who, g.requests.length > 1 ? "prescribed " + g.requests.length + " times" : ""].filter(Boolean).join(" · ")));
+  }
+
+  /* ---------- everyday needs ---------- */
+
+  var CHECKIN = [
+    { id: "housing", q: "Are you worried about losing your housing in the next few months?", a: [["no", "No", false], ["yes", "Yes", true]] },
+    { id: "food", q: "In the past year, did you worry food would run out before you could buy more?", a: [["never", "Never", false], ["sometimes", "Sometimes", true], ["often", "Often", true]] },
+    { id: "rides", q: "In the past year, has a lack of transportation kept you from appointments or getting medicine?", a: [["no", "No", false], ["yes", "Yes", true]] },
+    { id: "utilities", q: "In the past year, has a utility company threatened to shut off your electric, gas or water?", a: [["no", "No", false], ["yes", "Yes", true], ["off", "Already shut off", true]] },
+    { id: "money", q: "How hard is it to pay for basics like food, housing, medical care and heating?", a: [["not", "Not hard", false], ["somewhat", "Somewhat hard", true], ["very", "Very hard", true]] },
+    { id: "social", q: "How often do you feel lonely or cut off from people?", a: [["rarely", "Rarely or never", false], ["sometimes", "Sometimes", false], ["often", "Often", true]] }
+  ];
+  var HELP = {
+    housing: ["Help keeping your home", "Call or text 211 to reach local rent and housing assistance, any time of day."],
+    food: ["Food near you", "211 can point you to food pantries and meal programs nearby, and help you apply for SNAP."],
+    rides: ["Rides to medical visits", "Many health plans and Medicaid cover rides to appointments. Call the number on your insurance card and ask about transportation benefits."],
+    utilities: ["Help with energy bills", "Energy assistance programs can pay part of a heating or cooling bill and stop a shut-off. 211 can tell you which ones serve your area."],
+    money: ["Help paying for care", "Ask your clinic about financial assistance or a sliding-scale fee, and check whether your prescriptions have a cheaper generic."],
+    social: ["People to talk with", "211 lists peer support groups nearby and online. A counselor or your primary care doctor can also help."]
+  };
+
+  function viewNeeds() {
+    var key = storeKey("checkin");
+    var answers = store(key) || {};
+    var box = h("div", { class: "stack" });
+    var step = -1;
+    function domainState(n) {
+      var a = answers[n.id];
+      if (a) {
+        var q = CHECKIN.filter(function (x) { return x.id === n.id; })[0];
+        var opt = q.a.filter(function (o) { return o[0] === a.value; })[0];
+        if (opt) return { status: opt[1], need: opt[2], source: "You, " + fmt(new Date(a.at)) };
+      }
+      if (n.need === null) return { status: "Not recorded", need: null, source: "Nothing in your records" };
+      var l = n.latest;
+      var src = l ? (l.res.resourceType === "Condition" ? "Recorded " : "Screening ") + fmt(l.date) : "In your records";
+      var status = n.need ? (l && l.res.resourceType === "Condition" ? l.text.replace(/\s*\(finding\)\s*$/i, "") : "Need flagged") : "No need found";
+      return { status: status, need: n.need, source: src };
+    }
+    function drawOverview() {
+      var states = S.model.needs.map(function (n) { return { n: n, s: domainState(n) }; });
+      var kids = [
+        h("div", { class: "stack", style: "gap:4px" }, h("h1", null, "Life outside the clinic"),
+          h("p", { class: "small muted" }, "Housing, food, rides and money affect your health as much as any visit. This stays private unless you include it when sharing.")),
+        h("div", { class: "card list" }, states.map(function (x) {
+          var tone = x.s.need === true ? "warn" : x.s.need === false ? "ok" : "";
+          return h("div", { class: "list-row" },
+            h("span", { class: "tile " + tone, "aria-hidden": "true" }, x.n.name[0]),
+            h("div", { class: "grow" }, h("div", { style: "font-weight:600" }, x.n.name), h("div", { class: "tiny muted" }, x.s.source)),
+            h("span", { class: "badge " + tone, style: "font-size:12px;padding:4px 10px;max-width:46%;text-align:right" }, x.s.status));
+        })),
+        h("button", { class: "btn primary block", style: "min-height:52px;font-size:16px", onclick: function () { step = 0; drawQuestion(); } },
+          Object.keys(answers).length ? "Update my answers" : "Do a 1-minute check-in")
+      ];
+      var flagged = states.filter(function (x) { return x.s.need; });
+      if (flagged.length) {
+        kids.push(h("p", { class: "label" }, "Help for what's recorded"));
+        flagged.forEach(function (x) {
+          var hp = HELP[x.n.id];
+          kids.push(h("div", { class: "card stack", style: "gap:4px" }, h("h2", null, hp[0]), h("p", { class: "small muted" }, hp[1])));
+        });
+      }
+      var recs = S.model.conditions.filter(function (c) { return c.sdoh; }), surveys = S.model.surveyObs;
+      if (recs.length || surveys.length) {
+        kids.push(h("p", { class: "label" }, "From your records"));
+        kids.push(h("div", { class: "card list" },
+          recs.map(function (c) { return h("div", { class: "list-row small" }, h("span", { class: "grow" }, c.text.replace(/\s*\(finding\)\s*$/i, "")), h("span", { class: "muted" }, fmt(c.date))); }),
+          surveys.slice(0, 12).map(function (o) { return h("div", { class: "stack small", style: "gap:2px;padding:12px 0" }, h("span", { class: "muted" }, o.name), h("span", { style: "font-weight:600" }, obsValue(o.res))); })));
+      }
+      kids.push(h("p", { class: "tiny muted" }, "Your own answers are saved on this device and marked \"You\". Safety questions are left out on purpose: your care team can ask them privately."));
+      put(box, kids);
+    }
+    function drawQuestion() {
+      var q = CHECKIN[step];
+      var cur = answers[q.id] && answers[q.id].value;
+      function next(val) {
+        if (val) answers[q.id] = { value: val, at: new Date().toISOString() };
+        store(key, answers);
+        step++;
+        if (step >= CHECKIN.length) { drawOverview(); app.focus(); } else drawQuestion();
+      }
+      put(box, 
+        h("div", { class: "stack", style: "gap:8px" }, h("span", { class: "small muted", style: "font-weight:600" }, "Question " + (step + 1) + " of " + CHECKIN.length),
+          h("div", { class: "progress" }, h("i", { style: "width:" + Math.round((step + 1) / CHECKIN.length * 100) + "%" }))),
+        h("h1", { style: "font-size:22px" }, q.q),
+        h("div", { class: "stack", style: "gap:10px" }, q.a.map(function (o) {
+          return h("button", { class: "option", style: cur === o[0] ? "border:1.5px solid var(--accent);background:var(--accent-tint)" : null, onclick: function () { next(o[0]); } }, o[1]);
+        })),
+        h("div", { class: "row", style: "gap:8px" },
+          h("button", { class: "btn grow", onclick: function () { if (step === 0) drawOverview(); else { step--; drawQuestion(); } } }, step === 0 ? "Cancel" : "Back"),
+          h("button", { class: "btn grow", onclick: function () { next(null); } }, "Skip this one")),
+        h("p", { class: "tiny muted" }, "You can skip any question."));
+      var firstBtn = box.querySelector(".option");
+      if (firstBtn) firstBtn.focus();
+    }
+    drawOverview();
+    return [backBar("Everyday needs"), box];
+  }
+
+  /* ---------- share and export ---------- */
+
+  function viewShare() {
+    var sh = S.ui.share;
+    var cats = [
+      ["visits", "Visits and diagnoses", Object.keys(S.model.visits).length + " visits"],
+      ["meds", "Medications", S.model.meds.length + " medications"],
+      ["labs", "Lab results", S.model.labObs.length + " results"],
+      ["notes", "Clinical notes", "Notes written by your clinicians"],
+      ["private", "Private records", "Therapy, mental health and other sensitive records", "private"],
+      ["needs", "Everyday needs", "Housing, food, rides and other social needs", "private"]
+    ];
+    var box = h("div", { class: "card list" });
+    var status = h("p", { class: "small", role: "status" });
+    function draw() {
+      put(box, cats.map(function (c) {
+        return switchBtn(c[1], c[2], sh[c[0]], function () { sh[c[0]] = !sh[c[0]]; draw(); }, c[3]);
+      }));
+    }
+    draw();
+    return [
+      h("div", { class: "stack", style: "gap:4px" }, h("h1", null, "Share your records"),
+        h("p", { class: "small muted" }, "Make a health link a clinician can scan, or download your records as a file. Your choices below apply to both.")),
+      h("p", { class: "label" }, "What to include"), box,
+      healthLinkCard(sh),
+      h("p", { class: "label" }, "Download"),
+      h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" },
+        h("button", { class: "btn grow", onclick: function () {
+          var n = downloadJson(buildIps(sh), "health-summary-ips");
+          status.textContent = "Downloaded a summary with " + n + " entries.";
+        } }, "Summary (IPS)"),
+        h("button", { class: "btn grow", onclick: function () {
+          var n = downloadBundle(sh);
+          status.textContent = "Downloaded " + n + " records.";
+        } }, "All chosen records")),
+      status,
+      h("a", { class: "item", href: "#/emergency", style: "align-items:center" },
+        h("span", { class: "tile", style: "background:#FDECEC;color:var(--danger)" }, icon("heart", 18)),
+        h("span", { class: "grow" }, h("span", { style: "display:block;font-weight:600" }, "Emergency summary"), h("span", { class: "tiny muted" }, "Allergies, conditions and medications on one page")),
+        icon("chev", 18))
+    ];
+  }
+
+  /* ---------- International Patient Summary and SMART Health Links ---------- */
+
+  // Public demo server from the SMART Health Links reference implementation.
+  // It stores only the encrypted file; the key travels inside the link.
+  // Use it for sandbox and sample data only, never for real records.
+  var SHL_API = "https://api.vaxx.link/api";
+  var SHL_VIEWER = "https://viewer.tcpdev.org/shlink.html#";
+
+  function uuid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    var b = crypto.getRandomValues(new Uint8Array(16));
+    b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+    var x = Array.prototype.map.call(b, function (v) { return (v + 256).toString(16).slice(1); }).join("");
+    return x.slice(0, 8) + "-" + x.slice(8, 12) + "-" + x.slice(12, 16) + "-" + x.slice(16, 20) + "-" + x.slice(20);
+  }
+  function xmlEscape(s) {
+    return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; });
+  }
+  function b64url(value) {
+    var bytes = typeof value === "string" ? new TextEncoder().encode(value) : value, bin = "";
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+  }
+  function fhirBase() {
+    var u = S.client && S.client.state && S.client.state.serverUrl;
+    return String(u || "https://example.org/fhir").replace(/\/+$/, "");
+  }
+  function allergyActive(a) {
+    return !/inactive|resolved/.test(codes(a.clinicalStatus).map(function (k) { return k.code; }).join(" "));
+  }
+
+  // What goes in the summary: current information only, filtered by the Share choices.
+  function ipsContent(sh) {
+    var m = S.model;
+    var allowed = function (isPrivate) { return sh.private || !isPrivate; };
+    var problems = m.conditions.filter(function (c) { return c.active && !c.sdoh && allowed(c.sensitive); }).map(function (c) { return c.res; });
+    var groups = m.meds.filter(function (g) { return g.current && allowed(g.sensitive); });
+    var meds = groups.map(function (g) { return g.latest.res; });
+    var medResources = meds.map(function (r) {
+      var id = refId(r.medicationReference);
+      return id ? S.res.filter(function (x) { return x.resourceType === "Medication" && x.id === id; })[0] : null;
+    }).filter(Boolean);
+    var latest = {};
+    m.labObs.slice().sort(function (a, b) { return (b.date || 0) - (a.date || 0); }).forEach(function (o) { if (!latest[o.code]) latest[o.code] = o; });
+    var results = Object.keys(latest).map(function (k) { return latest[k].res; })
+      .filter(function (r) { return allowed(isPrivateResource(r)); }).slice(0, 40);
+    var social = sh.needs ? m.conditions.filter(function (c) { return c.sdoh; }).map(function (c) { return c.res; })
+      .concat(m.surveyObs.map(function (o) { return o.res; })) : [];
+    var withheld = sh.private ? { problems: 0, meds: 0, results: 0 } : {
+      problems: m.conditions.filter(function (c) { return c.active && !c.sdoh && c.sensitive; }).length,
+      meds: m.meds.filter(function (g) { return g.current && g.sensitive; }).length,
+      results: Object.keys(latest).filter(function (k) { return isPrivateResource(latest[k].res); }).length
+    };
+    return {
+      withheld: withheld,
+      problems: problems, meds: meds, medResources: medResources, results: results, social: social,
+      allergies: m.allergies.filter(allergyActive),
+      immunizations: m.immunizations.filter(function (i) { return i.status !== "entered-in-error" && i.status !== "not-done"; })
+    };
+  }
+
+  // An International Patient Summary document Bundle. Entries keep their server
+  // URLs as fullUrl, so the references inside them (Patient/123, Encounter/456)
+  // still resolve inside the document.
+  function buildIps(sh) {
+    var c = ipsContent(sh), base = fhirBase();
+    function full(r) { return base + "/" + r.resourceType + "/" + r.id; }
+    function medLine(r) {
+      var g = S.model.meds.filter(function (x) { return x.latest.res === r; })[0];
+      return (g ? g.name : cc(r.medicationCodeableConcept)) + (g && g.latest.dose ? ", " + g.latest.dose : "");
+    }
+    // Each section says why it is empty, and notes entries the patient chose not to share.
+    function sec(title, code, rows, line, types, withheld) {
+      var s = { title: title, code: { coding: [{ system: "http://loinc.org", code: code, display: title }] } };
+      var open = '<div xmlns="http://www.w3.org/1999/xhtml">';
+      var note = withheld ? "<p>Some entries were withheld by the patient.</p>" : "";
+      var reason = function (c, d) { return { coding: [{ system: "http://terminology.hl7.org/CodeSystem/list-empty-reason", code: c, display: d }] }; };
+      if (rows.length) {
+        s.text = { status: "generated", div: open + "<ul>" +
+          rows.map(function (r) { return "<li>" + xmlEscape(line(r) || "Unnamed") + "</li>"; }).join("") + "</ul>" + note + "</div>" };
+        s.entry = rows.map(function (r) { return { reference: full(r) }; });
+      } else if (anyFailed(types)) {
+        s.text = { status: "generated", div: open + "<p>This information could not be retrieved from the source record.</p></div>" };
+        s.emptyReason = reason("unavailable", "Unavailable");
+      } else if (withheld) {
+        s.text = { status: "generated", div: open + "<p>Entries in this section were withheld by the patient.</p></div>" };
+        s.emptyReason = reason("withheld", "Information Withheld");
+      } else {
+        s.text = { status: "generated", div: open + "<p>No entries were found in the source record. This does not mean there are none.</p></div>" };
+        s.emptyReason = reason("unavailable", "Unavailable");
+      }
+      return s;
+    }
+    var sections = [
+      sec("Problem list", "11450-4", c.problems, function (r) { return cc(r.code); }, ["Condition"], c.withheld.problems),
+      sec("Allergies and intolerances", "48765-2", c.allergies, function (r) {
+        var rx = ((r.reaction || [])[0] || {}).manifestation;
+        return cc(r.code) + (rx ? ": " + cc(rx).toLowerCase() : "");
+      }, ["AllergyIntolerance"], 0),
+      sec("Medication summary", "10160-0", c.meds, medLine, ["MedicationRequest", "MedicationStatement"], c.withheld.meds),
+      sec("Immunizations", "11369-6", c.immunizations, function (r) { return cc(r.vaccineCode) + (r.occurrenceDateTime ? ", " + fmt(parseDate(r.occurrenceDateTime)) : ""); }, ["Immunization"], 0),
+      sec("Results", "30954-2", c.results, function (r) { return cc(r.code) + ": " + obsValue(r) + (r.effectiveDateTime ? " (" + fmt(parseDate(r.effectiveDateTime)) + ")" : ""); }, ["Observation (labs)"], c.withheld.results)
+    ];
+    if (sh.needs) sections.push(sec("Social history", "29762-2", c.social, function (r) {
+      return r.resourceType === "Observation" ? cc(r.code) + ": " + obsValue(r) : cc(r.code);
+    }, ["Condition", "Observation (surveys)", "Observation (social history)"], 0));
+    var now = new Date().toISOString(), compId = uuid();
+    var composition = {
+      resourceType: "Composition", id: compId, status: "final",
+      type: { coding: [{ system: "http://loinc.org", code: "60591-5", display: "Patient summary Document" }] },
+      subject: { reference: full(S.patient) }, date: now,
+      author: [{ reference: full(S.patient), display: personName(S.patient) }],
+      title: "International Patient Summary", section: sections
+    };
+    var seen = {}, entries = [{ fullUrl: "urn:uuid:" + compId, resource: composition }];
+    [S.patient].concat(c.problems, c.allergies, c.meds, c.medResources, c.immunizations, c.results, c.social).forEach(function (r) {
+      var url = full(r);
+      if (!seen[url]) { seen[url] = true; entries.push({ fullUrl: url, resource: r }); }
+    });
+    return { resourceType: "Bundle", id: uuid(), identifier: { system: "urn:ietf:rfc:3986", value: "urn:uuid:" + uuid() },
+             type: "document", timestamp: now, entry: entries };
+  }
+
+  function loadJose() {
+    if (window.jose) return Promise.resolve(window.jose);
+    return import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
+  }
+
+  // SMART Health Link: encrypt the summary, host the encrypted file, put the key in the link.
+  // Spec: https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html
+  async function createHealthLink(bundle, opts, onStatus) {
+    onStatus("Encrypting your summary…");
+    var jose = await loadJose();
+    var keyBytes = crypto.getRandomValues(new Uint8Array(32));
+    var jwe = await new jose.CompactEncrypt(new TextEncoder().encode(JSON.stringify(bundle)))
+      .setProtectedHeader({ alg: "dir", enc: "A256GCM", cty: "application/fhir+json" })
+      .encrypt(keyBytes);
+
+    onStatus("Uploading the encrypted file…");
+    var config = { exp: opts.exp };
+    if (opts.passcode) config.passcode = opts.passcode;
+    var created = await fetch(SHL_API + "/shl", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(config) });
+    if (!created.ok) throw new Error("The link server would not create a link (" + created.status + ").");
+    var shl = await created.json();
+    var link = { id: shl.id, token: shl.managementToken };
+    var uploaded = await fetch(SHL_API + "/shl/" + encodeURIComponent(shl.id) + "/file", {
+      method: "POST",
+      headers: { "content-type": "application/fhir+json", authorization: "Bearer " + shl.managementToken },
+      body: jwe
+    });
+    if (!uploaded.ok) {
+      deleteHealthLink(link).catch(function () {});
+      throw new Error("The link server would not store the summary (" + uploaded.status + ").");
+    }
+    var payload = { url: SHL_API + "/shl/" + shl.id, key: b64url(keyBytes), exp: opts.exp, label: "Health summary for " + personName(S.patient) };
+    if (opts.passcode) payload.flag = "P";
+    payload.label = payload.label.slice(0, 80);
+    link.shlink = "shlink:/" + b64url(JSON.stringify(payload));
+    link.viewer = SHL_VIEWER + link.shlink;
+    link.exp = opts.exp;
+    link.passcode = !!opts.passcode;
+    link.entries = bundle.entry.length;
+    return link;
+  }
+  function deleteHealthLink(link) {
+    return fetch(SHL_API + "/shl/" + encodeURIComponent(link.id), { method: "DELETE", headers: { authorization: "Bearer " + link.token } })
+      .then(function (r) { if (!r.ok) throw new Error("The link server would not delete the link (" + r.status + ")."); });
+  }
+
+  function healthLinkCard(sh) {
+    var card = h("div", { class: "card stack", style: "gap:12px" });
+    var days = S.ui.shlDays || 7;
+    function drawForm(message, isError) {
+      var pass = h("input", { id: "shl-pass", type: "password", autocomplete: "new-password", placeholder: "Optional" });
+      var err = h("p", { class: "field-error", hidden: true });
+      var seg = h("div", { class: "seg", role: "group", "aria-label": "Link expires after" }, [[1, "24 hours"], [7, "7 days"], [30, "30 days"]].map(function (d) {
+        return h("button", { "aria-pressed": days === d[0] ? "true" : "false", onclick: function () { days = S.ui.shlDays = d[0]; drawForm(); } }, d[1]);
+      }));
+      var btn = h("button", { class: "btn primary block", style: "min-height:52px;font-size:16px" }, "Create health link");
+      var st = h("p", { class: "small" + (isError ? " field-error" : " muted"), role: "status" }, message || "");
+      btn.addEventListener("click", function () {
+        var pc = pass.value;
+        if (pc && pc.length < 4) { err.textContent = "Use at least 4 characters, or leave it empty."; err.hidden = false; pass.focus(); return; }
+        btn.disabled = true;
+        var exp = Math.floor(Date.now() / 1000) + days * 86400;
+        createHealthLink(buildIps(sh), { exp: exp, passcode: pc }, function (t) { st.className = "small muted"; st.textContent = t; })
+          .then(function (link) { S.ui.shl = link; drawLink(); })
+          .catch(function (e) { drawForm(e && e.message ? e.message : String(e), true); });
+      });
+      pass.addEventListener("input", function () { err.hidden = true; });
+      put(card,
+        h("div", null, h("h2", null, "SMART Health Link"),
+          h("p", { class: "small muted" }, "An encrypted summary a clinician opens by scanning a QR code: current problems, allergies, medications, vaccines and recent results.")),
+        h("span", { class: "label" }, "Link expires after"), seg,
+        h("label", { class: "field", for: "shl-pass" }, "Passcode (they'll need it to open the link)", pass), err,
+        btn, st,
+        h("p", { class: "tiny muted" }, "Uses the public SMART Health Links demo server, which stores only the encrypted file. Use it with sandbox or sample data only."));
+    }
+    function drawLink() {
+      var l = S.ui.shl;
+      var qr = h("div", { role: "img", "aria-label": "QR code for your health link", style: "align-self:center;background:#fff;padding:8px;border-radius:8px" });
+      var input = h("input", { readonly: true, value: l.viewer, "aria-label": "Health link", style: "flex:1;min-width:0;height:44px;border:1px solid var(--line-strong);border-radius:10px;padding:0 10px;font-size:13px" });
+      var copyBtn = h("button", { class: "btn" }, "Copy");
+      copyBtn.addEventListener("click", function () {
+        var done = function () { copyBtn.textContent = "Copied"; };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(l.viewer).then(done, function () { input.select(); });
+        else { input.select(); }
+      });
+      var st = h("p", { class: "small muted", role: "status" });
+      var del = h("button", { class: "btn danger block" }, "Delete this link");
+      del.addEventListener("click", function () {
+        del.disabled = true;
+        deleteHealthLink(l).then(function () { S.ui.shl = null; drawForm("Link deleted. Anyone who opens it now gets nothing."); })
+          .catch(function (e) { del.disabled = false; st.textContent = e.message; });
+      });
+      put(card,
+        h("div", null, h("h2", null, "Your health link is ready"),
+          h("p", { class: "small muted" }, l.entries + " entries · expires " + fmt(new Date(l.exp * 1000)) + (l.passcode ? " · passcode required" : ""))),
+        qr,
+        h("div", { class: "row", style: "gap:8px" }, input, copyBtn),
+        h("a", { class: "btn block", href: l.viewer, target: "_blank", rel: "noopener" }, "Open it the way a clinician would"),
+        del, st);
+      if (window.QRCode) {
+        new window.QRCode(qr, { text: l.viewer, width: 220, height: 220, correctLevel: window.QRCode.CorrectLevel.M });
+      } else {
+        qr.textContent = "The QR code library didn't load. Copy the link instead.";
+      }
+    }
+    if (S.ui.shl) drawLink(); else drawForm();
+    return card;
+  }
+
+  function downloadJson(obj, name) {
+    var blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/fhir+json" });
+    var a = h("a", { href: URL.createObjectURL(blob), download: name + "-" + new Date().toISOString().slice(0, 10) + ".json" });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+    return obj.entry ? obj.entry.length : 0;
+  }
+
+  function isPrivateResource(r) {
+    var t = r.resourceType;
+    if (t === "Encounter") { var e = S.model.visits[r.id]; return !!(e && e.sensitive); }
+    if (t === "Condition") return SENSITIVE.test(cc(r.code));
+    if (t === "MedicationRequest" || t === "MedicationStatement") {
+      return S.model.meds.some(function (g) { return g.sensitive && g.requests.some(function (q) { return q.res === r; }); });
+    }
+    var enc = S.model.visits[refId(r.encounter || (r.context && (Array.isArray(r.context.encounter) ? r.context.encounter[0] : r.context.encounter)))];
+    return !!(enc && enc.sensitive);
+  }
+  function isNeedsResource(r) {
+    if (r.resourceType === "Condition") return !!sdohCondition(r);
+    if (r.resourceType === "Observation") return S.model.surveyObs.some(function (o) { return o.res === r; });
+    return false;
+  }
+  function downloadBundle(sh) {
+    var typeFlag = { Encounter: "visits", Condition: "visits", Procedure: "visits", Immunization: "visits", AllergyIntolerance: "visits",
+                     MedicationRequest: "meds", MedicationDispense: "meds", MedicationStatement: "meds", Medication: "meds",
+                     Observation: "labs", DiagnosticReport: "labs", DocumentReference: "notes" };
+    var picked = S.res.filter(function (r) {
+      if (isNeedsResource(r)) return sh.needs;
+      if (!sh[typeFlag[r.resourceType]]) return false;
+      if (!sh.private && isPrivateResource(r)) return false;
+      return true;
+    });
+    var bundle = { resourceType: "Bundle", type: "collection", timestamp: new Date().toISOString(),
+                   entry: [S.patient].concat(picked).map(function (r) { return { resource: r }; }) };
+    var blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/fhir+json" });
+    var a = h("a", { href: URL.createObjectURL(blob), download: "health-records-" + new Date().toISOString().slice(0, 10) + ".json" });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+    return picked.length + 1;
+  }
+
+  function viewEmergency() {
+    var p = S.model.patient;
+    var showPrivate = false;
+    var body = h("div", { class: "stack" });
+    function draw() {
+      var allergies = S.model.allergies.filter(function (a) { return !/inactive|resolved/.test(codes(a.clinicalStatus).map(function (k) { return k.code; }).join(" ")); });
+      var conds = S.model.conditions.filter(function (c) { return c.active && !c.sdoh && (showPrivate || !c.sensitive); });
+      var meds = S.model.meds.filter(function (g) { return g.current && (showPrivate || !g.sensitive); });
+      var hidden = S.model.conditions.some(function (c) { return c.active && c.sensitive; }) || S.model.meds.some(function (g) { return g.current && g.sensitive; });
+      var contact = (p.contact || [])[0];
+      put(body, 
+        h("div", { class: "card", style: "background:var(--danger);border-color:var(--danger);color:#fff" },
+          h("div", { style: "font-size:20px;font-weight:700" }, personName(p)),
+          h("div", { class: "small" }, ["Born " + fmt(parseDate(p.birthDate)), p.gender ? p.gender[0].toUpperCase() + p.gender.slice(1) : ""].filter(Boolean).join(" · "))),
+        h("div", { class: "card list" },
+          section("Allergies", allergies.length ? allergies.map(function (a) {
+            var rx = ((a.reaction || [])[0] || {}).manifestation;
+            return h("p", { style: "font-weight:600" }, cc(a.code) + (rx ? ": " + cc(rx).toLowerCase() : ""));
+          }) : [emptyMessage(["AllergyIntolerance"], "Allergy records")]),
+          section("Current conditions", conds.length ? conds.map(function (c) { return h("p", null, c.text); }) : [emptyMessage(["Condition"], "Conditions")]),
+          section("Current medications", meds.length ? meds.map(function (g) { return h("p", null, g.name); }) : [emptyMessage(["MedicationRequest", "MedicationStatement"], "Medications")]),
+          hidden ? h("div", { style: "padding:0 0 12px" }, h("button", { class: "btn no-print", style: "color:var(--private)", onclick: function () { showPrivate = !showPrivate; draw(); } },
+            showPrivate ? "Hide private records" : "Show private records")) : null),
+        (function () {
+          var info = careInfo(), pcp = info.pcp, ins = info.insurance;
+          return h("div", { class: "card list" },
+            section("Primary care provider", [pcp ? h("p", { style: "font-weight:600" }, pcp.name + (pcp.clinic ? ", " + pcp.clinic : "")) : h("p", { class: "muted" }, "Not in your record"),
+              pcp && pcp.phone ? h("p", { class: "small muted" }, pcp.phone) : null]),
+            section("Insurance", [ins ? h("p", { style: "font-weight:600" }, ins.name + (ins.plan ? " · " + ins.plan : "")) : h("p", { class: "muted" }, "Not in your record"),
+              ins && ins.member ? h("p", { class: "small muted" }, "Member ID " + ins.member) : null]));
+        })(),
+        contact ? h("div", { class: "card row" },
+          h("div", { class: "grow" }, h("span", { class: "label" }, "Emergency contact"),
+            h("div", { style: "font-weight:600" }, (contact.name && (contact.name.text || ((contact.name.given || []).join(" ") + " " + (contact.name.family || "")).trim())) || "Contact"),
+            h("div", { class: "small muted" }, [cc(contact.relationship), ((contact.telecom || []).filter(function (t) { return t.system === "phone"; })[0] || {}).value].filter(Boolean).join(" · "))),
+          ((contact.telecom || []).filter(function (t) { return t.system === "phone"; })[0]) ?
+            h("a", { class: "btn primary no-print", href: "tel:" + contact.telecom.filter(function (t) { return t.system === "phone"; })[0].value.replace(/[^\d+]/g, "") }, "Call") : null) : null,
+        h("button", { class: "btn block no-print", onclick: function () { window.print(); } }, "Print this summary"));
+    }
+    draw();
+    return [backBar("Emergency summary", "#/share"), h("h1", { class: "sr-only", style: "position:absolute;left:-9999px" }, "Emergency summary"), body];
+  }
+
+  /* ---------- profile ---------- */
+
+  function ageText(birthDate) {
+    var b = parseDate(birthDate);
+    if (!b || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate || "") || b > new Date()) return "Not recorded";
+    var now = new Date(), age = now.getFullYear() - b.getFullYear();
+    if (now.getMonth() < b.getMonth() || (now.getMonth() === b.getMonth() && now.getDate() < b.getDate())) age--;
+    return age + " years";
+  }
+  // Latest height, blood pressure, HDL and LDL, read by LOINC code from vital signs and labs.
+  function recentMeasurements() {
+    var all = S.model.vitalObs.concat(S.model.labObs);
+    function has(c, code) { return codes(c).some(function (k) { return (!k.system || /loinc/.test(k.system)) && k.code === code; }); }
+    function newest(list) { return list.sort(function (a, b) { return (b.date || 0) - (a.date || 0); })[0] || null; }
+    function single(label, codeList) {
+      var o = newest(all.filter(function (x) { return codeList.some(function (c) { return has(x.res.code, c); }) && x.res.valueQuantity; }));
+      return { label: label, value: o ? obsValue(o.res) : "", date: o ? o.date : null };
+    }
+    var bpPanels = all.filter(function (x) { return has(x.res.code, "85354-9") && x.res.component; }).map(function (x) {
+      var s = (x.res.component.filter(function (c) { return has(c.code, "8480-6"); })[0] || {}).valueQuantity;
+      var d = (x.res.component.filter(function (c) { return has(c.code, "8462-4"); })[0] || {}).valueQuantity;
+      return s && d ? { date: x.date, s: s, d: d } : null;
+    }).filter(Boolean);
+    var bp = newest(bpPanels);
+    return [
+      single("Height", ["8302-2"]),
+      { label: "Blood pressure", value: bp ? num(bp.s.value) + "/" + num(bp.d.value) + " " + (bp.s.unit || "mmHg") : "", date: bp ? bp.date : null },
+      single("HDL", ["2085-9"]),
+      single("LDL", ["13457-7", "18262-6"])
+    ];
+  }
+
+  /* ---------- primary care provider and insurance ---------- */
+  // From the record when it has them; the patient can add or correct them (saved on this device).
+  function careInfo() {
+    var mine = store(storeKey("careteam")) || {};
+    function pick(kind) {
+      if (mine[kind]) return Object.assign({ mine: true, source: "Added by you" }, mine[kind]);
+      return S.model[kind] ? Object.assign({ mine: false }, S.model[kind]) : null;
+    }
+    return { pcp: pick("pcp"), insurance: pick("insurance"), raw: mine };
+  }
+  function careTeamCards() {
+    var box = h("div", { class: "two-col" });
+    var editing = null;
+    function draw() {
+      var info = careInfo();
+      put(box, careCard("pcp", "Primary care provider", info.pcp, ["Primary care provider records", "Patient"]),
+               careCard("insurance", "Insurance", info.insurance, ["Coverage"]));
+    }
+    function careCard(kind, title, v, types) {
+      var head = h("div", { class: "label", style: "margin:0 0 2px" }, title);
+      if (editing === kind) return careForm(kind, title, v);
+      var body;
+      if (v) {
+        var lines = kind === "pcp" ? [v.clinic, v.address, v.phone] : [v.plan, v.member ? "Member ID " + v.member : "", v.since ? "Since " + fmt(v.since) : ""];
+        body = [h("div", { style: "font-weight:600" + (v.none ? ";color:var(--muted)" : "") }, v.name),
+                lines.filter(Boolean).map(function (l) { return h("div", { class: "small muted" }, l); }),
+                h("div", { class: "tiny", style: "margin-top:6px;color:var(--faint)" }, v.source)];
+      } else {
+        var failed = kind === "insurance" && anyFailed(["Coverage"]);
+        body = [h("div", { style: "color:var(--muted)" }, failed ? "Could not be loaded from your record" : "Not in your record"),
+                h("div", { class: "tiny muted", style: "margin-top:4px" }, "That doesn't mean you have none. You can add it yourself.")];
+      }
+      var actions = h("div", { class: "row", style: "gap:8px;margin-top:10px;flex-wrap:wrap" },
+        h("button", { class: "btn", onclick: function () { editing = kind; draw(); var f = box.querySelector("input"); if (f) f.focus(); } }, v ? (v.mine ? "Edit" : "Correct it") : "Add"),
+        v && v.mine && S.model[kind] ? h("button", { class: "btn", onclick: function () { var m = careInfo().raw; delete m[kind]; store(storeKey("careteam"), m); draw(); } }, "Use my record instead") : null,
+        v && v.mine && !S.model[kind] ? h("button", { class: "btn danger", onclick: function () { var m = careInfo().raw; delete m[kind]; store(storeKey("careteam"), m); draw(); } }, "Remove") : null);
+      return h("div", { class: "card" }, head, body, actions);
+    }
+    function careForm(kind, title, v) {
+      v = v || {};
+      var defs = kind === "pcp"
+        ? [["name", "Doctor's name", "e.g. Dr. Samuel Ortiz", true], ["clinic", "Clinic", "Optional"], ["phone", "Phone", "Optional"]]
+        : [["name", "Insurance company", "e.g. Blue Horizon Health Plan", true], ["plan", "Plan", "Optional, e.g. PPO"], ["member", "Member ID", "Optional"]];
+      var inputs = {};
+      var err = h("p", { class: "field-error", role: "alert", hidden: true });
+      var fields = defs.map(function (d) {
+        var id = "ct-" + kind + "-" + d[0];
+        var inp = inputs[d[0]] = h("input", { id: id, autocomplete: "off", placeholder: d[2], value: v[d[0]] || "" });
+        inp.addEventListener("input", function () { err.hidden = true; });
+        return h("div", { class: "field" }, h("label", { for: id }, d[1]), inp);
+      });
+      return h("div", { class: "card stack", style: "gap:12px;border-color:var(--accent)" },
+        h("div", { class: "label", style: "margin:0" }, title), fields, err,
+        h("div", { class: "row", style: "gap:8px" },
+          h("button", { class: "btn grow", onclick: function () { editing = null; draw(); } }, "Cancel"),
+          h("button", { class: "btn primary grow", onclick: function () {
+            if (!inputs.name.value.trim()) { err.textContent = defs[0][1] + " is required."; err.hidden = false; inputs.name.focus(); return; }
+            var m = careInfo().raw, rec = {};
+            defs.forEach(function (d) { var x = inputs[d[0]].value.trim(); if (x) rec[d[0]] = x; });
+            m[kind] = rec; store(storeKey("careteam"), m); editing = null; draw();
+          } }, "Save")));
+    }
+    draw();
+    return box;
+  }
+
+  function viewProfile() {
+    var p = S.model.patient;
+    var nm = personName(p);
+    return [
+      h("div", { class: "row" }, h("div", { class: "avatar", style: "width:56px;height:56px;border-radius:28px;background:var(--accent);color:#fff;font-size:20px" }, initials(nm)),
+        h("div", null, h("h1", { style: "font-size:22px" }, nm), h("p", { class: "small muted" }, p.birthDate ? "Born " + fmt(parseDate(p.birthDate)) : ""))),
+      h("div", { class: "two-col" }, h("div", { class: "stack", style: "gap:8px" },
+      h("p", { class: "label" }, "Patient information"),
+      h("div", { class: "card", style: "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px" },
+        [["Name", nm], ["Gender", p.gender ? p.gender[0].toUpperCase() + p.gender.slice(1) : "Not recorded"],
+         ["Birth date", p.birthDate ? fmt(parseDate(p.birthDate)) : "Not recorded"], ["Age", ageText(p.birthDate)]].map(function (f) {
+          return h("div", null, h("div", { class: "label", style: "margin:0 0 2px" }, f[0]), h("div", { style: "font-weight:500;overflow-wrap:anywhere" }, f[1]));
+        }))), h("div", { class: "stack", style: "gap:8px" },
+      h("p", { class: "label" }, "Recent results"),
+      h("div", { class: "card list" }, recentMeasurements().map(function (m) {
+        return h("div", { class: "list-row", style: "align-items:baseline" },
+          h("span", { class: "grow", style: "font-weight:600" }, m.label),
+          h("span", { style: "text-align:right" },
+            h("span", { style: m.value ? "font-weight:700" : "color:var(--muted)" }, m.value || "Not recorded"),
+            m.date ? h("span", { class: "tiny muted", style: "display:block" }, "Result date: " + fmt(m.date)) : null));
+      })))),
+      h("p", { class: "label" }, "Care team and insurance"),
+      careTeamCards(),
+      h("a", { class: "item", href: "#/needs", style: "align-items:center" }, h("span", { class: "tile" }, icon("home", 18)),
+        h("span", { class: "grow", style: "font-weight:600" }, "Everyday needs"), icon("chev", 18)),
+      h("p", { class: "label" }, "Connected source"),
+      h("div", { class: "card stack", style: "gap:6px" },
+        h("div", { style: "font-weight:600" }, S.serverLabel),
+        h("div", { class: "small muted" }, S.demo ? "Sample data built into the app" : "Signed in with SMART on FHIR · patient " + p.id),
+        h("div", { class: "tiny muted" }, S.model.counts.map(function (c) { return c.n + " " + c.type; }).join(" · "))),
+      S.warnings.length ? h("div", { class: "banner warn", role: "alert" }, icon("alert", 18),
+        h("div", null, h("div", { style: "font-weight:600" }, "Some records could not be loaded"), S.warnings.map(function (w) { return h("div", { class: "tiny" }, w); }))) : null,
+      S.truncated.length ? h("div", { class: "banner warn" }, icon("alert", 18),
+        h("div", null, h("div", { style: "font-weight:600" }, "Only your most recent records were loaded"),
+          h("div", { class: "tiny" }, "These searches stopped at their page limit, so older entries may be missing: " + S.truncated.join(", ") + "."))) : null,
+      h("p", { class: "label" }, "What this app can't show"),
+      h("div", { class: "card stack small", style: "gap:6px" },
+        h("p", null, "Only what " + (S.demo ? "the sample data contains" : "this one FHIR server returned") + ". Records held by other clinics, labs or pharmacies are not included."),
+        h("p", null, "An empty list means nothing was found here, not that you have none. Check with your care team before relying on it."),
+        h("p", null, "Lab ranges come from the lab when it sends them. Results without a range are not marked high or low."),
+        h("p", null, "This app reads records but cannot change them, and it does not give medical advice.")),
+      h("button", { class: "btn block", onclick: function () { location.reload(); } }, S.demo ? "Reset sample data" : "Reload records"),
+      h("button", { class: "btn danger block", onclick: function () {
+        try { sessionStorage.clear(); } catch (e) {}
+        location.href = "launch.html";
+      } }, S.demo ? "Leave demo" : "Sign out")
+    ];
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>
