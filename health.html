@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Health check | One Health Now</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 512 512%22 role=%22img%22 aria-label=%22One Health Now%22%3E%3Crect width=%22512%22 height=%22512%22 rx=%22116%22 fill=%22%230A64D6%22/%3E%3Cpath d=%22M256 410 C 178 354, 100 290, 100 204 C 100 148, 142 108, 194 108 C 222 108, 244 122, 256 144 C 268 122, 290 108, 318 108 C 370 108, 412 148, 412 204 C 412 290, 334 354, 256 410 Z%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%2230%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M146 252 L 214 252 L 236 210 L 266 300 L 290 236 L 304 252 L 366 252%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%2226%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%22404%22 cy=%22112%22 r=%2240%22 fill=%22%23FF4D7A%22 stroke=%22%230A64D6%22 stroke-width=%2218%22/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
+  <style>
+    :root { --bg: #F6F7F9; --card: #FFFFFF; --ink: #111827; --muted: #4B5563; --line: #E5E7EB; --accent: #0F766E; --accent-ink: #0B5A54; --accent-tint: #E6F4F1; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 15px; line-height: 1.45; }
+    main { width: min(100% - 40px, 560px); margin: 12vh auto 64px; display: flex; flex-direction: column; gap: 14px; }
+    .eyebrow { margin: 0; font-size: 14px; color: var(--muted); }
+    h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 4px 18px; }
+    .row { display: flex; align-items: center; gap: 12px; padding: 14px 0; }
+    .row + .row { border-top: 1px solid var(--line); }
+    .dot { width: 10px; height: 10px; border-radius: 5px; flex: none; background: #9CA3AF; }
+    .dot.ok { background: #16A34A; }
+    .dot.bad { background: #B91C1C; }
+    .grow { flex: 1; }
+    .name { font-weight: 600; }
+    .status { font-size: 13px; color: var(--muted); }
+    .btn { min-height: 48px; padding: 0 16px; border-radius: 12px; background: var(--accent); color: #FFFFFF; font-weight: 600; display: flex; align-items: center; justify-content: center; text-decoration: none; }
+    .btn:hover { background: var(--accent-ink); }
+    .btn:focus-visible { outline: 3px solid #93C5FD; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">SMART Patient App</p>
+    <h1>Health Check</h1>
+    <div class="card">
+      <div class="row">
+        <span class="dot ok" aria-hidden="true"></span>
+        <div class="grow"><div class="name">Static hosting</div><div class="status">OK. Static hosting is working and I am awesome.</div></div>
+      </div>
+      <div class="row">
+        <span id="lib-dot" class="dot" aria-hidden="true"></span>
+        <div class="grow"><div class="name">SMART sign-in library</div><div id="lib-status" class="status" role="status">Checking…</div></div>
+      </div>
+    </div>
+    <a class="btn" href="./index.html">Back to the app</a>
+  </main>
+  <script>
+    // Sign-in needs fhirclient.js from jsDelivr. If it loaded, window.FHIR exists.
+    var ok = !!(window.FHIR && window.FHIR.oauth2);
+    document.getElementById("lib-dot").className = "dot " + (ok ? "ok" : "bad");
+    document.getElementById("lib-status").textContent = ok
+      ? "OK. fhirclient.js loaded, so sign-in can start."
+      : "Not loaded. Sign-in won't work until cdn.jsdelivr.net can be reached.";
+  </script>
+</body>
+</html>
